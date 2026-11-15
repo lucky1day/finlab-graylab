@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "scheme_id": "cgb7y_d_t5_f0_w2_a1rng_df_v1",
+  "name": "T5-7Y｜#0 DF-7Y 跨期限选跌＋状态选涨·无信号押跌",
+  "owner": "lc",
+  "description": "7Y活跃国债收益率日频T+5，B51第0族双边组合DF-7Y。仅使用daily_output.csv中1Y、3Y、5Y、7Y、10Y的已可见收盘。XSRK-W2含冻结的0.35黄金序列补参与，触发输出-1。仅宿主弃权时评估冻结A1或RNG，任一触发输出+1。两边均无信号时维持-1（收益率下行），无弃权动作。沿用原历史相位，无在线拟合。截止日输入不完整时请求失败。",
+  "algorithm_version": "1.0.1",
+  "target_tenor": "7Y",
+  "task_type": "T+5",
+  "horizon": 5,
+  "target_rule": "target_date_yield_vs_feature_date_yield"
+}

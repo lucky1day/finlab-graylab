@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "scheme_id": "cgb7y_d_t5_srev_vote4of4_v1",
+  "name": "T5-7Y｜SREV 4／4 路径反转·全票才出手",
+  "owner": "lc",
+  "description": "7Y活跃国债收益率日频T+5，SREV 4/4族内全票。R50、R50E_trdn、A_trdn精确版、M3分别按冻结门槛及补参与规则给出最终动作；四条均押下行才输出-1，其余输出0表示弃权，排除在参与准确率分母外。仅依赖daily_output.csv的date和TB7YWI0C。无在线拟合，数据不足时请求失败。",
+  "algorithm_version": "1.0.1",
+  "target_tenor": "7Y",
+  "task_type": "T+5",
+  "horizon": 5,
+  "target_rule": "target_date_yield_vs_feature_date_yield"
+}
