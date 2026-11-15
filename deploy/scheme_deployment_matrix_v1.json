@@ -5,12 +5,12 @@
     "aliyun-gray"
   ],
   "schemes": {
-    "cgb5y_d_t5_srev_pathq50_v1": ["aliyun-gray"],
-    "cgb7y_d_t5_f0_w2_a1rng_c0c_v1": ["aliyun-gray"],
-    "cgb7y_d_t5_f0_w2_a1rng_df_v1": ["aliyun-gray"],
-    "cgb7y_d_t5_srev_path_dm20_v1": ["aliyun-gray"],
-    "cgb7y_d_t5_srev_pathq50_v1": ["aliyun-gray"],
-    "cgb7y_d_t5_srev_vote4of4_v1": ["aliyun-gray"],
+    "cgb5y_d_t5_srev_pathq50_v1": ["mac3-production", "aliyun-gray"],
+    "cgb7y_d_t5_f0_w2_a1rng_c0c_v1": ["mac3-production", "aliyun-gray"],
+    "cgb7y_d_t5_f0_w2_a1rng_df_v1": ["mac3-production", "aliyun-gray"],
+    "cgb7y_d_t5_srev_path_dm20_v1": ["mac3-production", "aliyun-gray"],
+    "cgb7y_d_t5_srev_pathq50_v1": ["mac3-production", "aliyun-gray"],
+    "cgb7y_d_t5_srev_vote4of4_v1": ["mac3-production", "aliyun-gray"],
     "weekly_5y_lowcorr03_sop_v3": ["mac3-production", "aliyun-gray"],
     "weekly_5y_vote270f45_sop_v3": ["mac3-production", "aliyun-gray"],
     "weekly_5y_vote2808b6_sop_v3": ["mac3-production", "aliyun-gray"],
