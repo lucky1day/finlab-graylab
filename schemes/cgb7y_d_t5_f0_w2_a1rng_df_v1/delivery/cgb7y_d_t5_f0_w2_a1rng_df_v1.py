@@ -373,7 +373,9 @@ def host_trace(frame):
     if not require_finite:
         raise ValueError("non-finite value in the complete five-tenor grid")
     changes = complete.diff(5).to_numpy()
-    ranks = np.argsort(np.argsort(changes, axis=1), axis=1)[:, TENORS.index(Y7)] + 1
+    # Equal changes keep the source column order: 1Y, 3Y, 5Y, 7Y, 10Y.
+    order = np.argsort(changes, axis=1, kind="stable")
+    ranks = np.argsort(order, axis=1)[:, TENORS.index(Y7)] + 1
     phase_rows = phase_mask(complete.index)
     scores = ranks[phase_rows]
     score_available = np.isfinite(changes[phase_rows]).all(axis=1)
