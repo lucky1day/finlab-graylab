@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "scheme_id": "cgb7y_d_t5_srev_path_dm20_v1",
+  "name": "T5-7Y｜SREV M3 路径反转·20日去均值",
+  "owner": "lc",
+  "description": "7Y活跃国债收益率日频T+5，SREV M3原版。仅依赖daily_output.csv的date和TB7YWI0C，使用已可见的收盘观察。三项静态标准化自身路径评分减去近20日均值，再过冻结门槛。保留原0.35黄金比例序列补参与和历史相位，无需重训。参与输出-1（收益率下行），弃权输出0且不计入参与准确率分母；数据或分数不可用时请求失败。",
+  "algorithm_version": "1.0.1",
+  "target_tenor": "7Y",
+  "task_type": "T+5",
+  "horizon": 5,
+  "target_rule": "target_date_yield_vs_feature_date_yield"
+}
