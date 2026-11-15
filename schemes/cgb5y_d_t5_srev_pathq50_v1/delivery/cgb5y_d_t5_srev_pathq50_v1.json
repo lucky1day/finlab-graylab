@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "scheme_id": "cgb5y_d_t5_srev_pathq50_v1",
+  "name": "T5-5Y｜SREV R50 路径反转·固定中位数门",
+  "owner": "lc",
+  "description": "5Y活跃国债收益率日频T+5，SREV R50连续编号版。只读取daily_output.csv的date和TB5YWI0C。将10日变化、距20日高点和20日区间位置标准化后合计，比较5Y冻结中位数门槛。沿用0.35黄金比例序列补参与，前向区间按交易日连续编号。输出-1为预测收益率下行，0为弃权且不计入参与准确率分母。缺少必要输入时请求失败。",
+  "algorithm_version": "1.0.2",
+  "target_tenor": "5Y",
+  "task_type": "T+5",
+  "horizon": 5,
+  "target_rule": "target_date_yield_vs_feature_date_yield"
+}
