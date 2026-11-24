@@ -546,3 +546,35 @@ with StateSession(binding, work_dir=work, identity={"script_sha256": "a" * 64},
         if child.poll() is None:
             child.kill()
             child.communicate(timeout=15)
+
+
+def _identity_metadata(**overrides):
+    base = dict(schema_version="blackbox-v2", scheme_id="demo_scheme", name="示例", algorithm_version="1",
+                target_tenor="10Y", task_type="T+5", horizon=5, target_rule="r", frequency="daily")
+    base.update(overrides)
+    return BlackboxMetadata(**base)
+
+
+def test_state_metadata_identity_is_pinned():
+    """已落盘的有状态方案按此口径重建；哈希口径变化会让它们全部作废（2026-11-12 事故）。"""
+    from scheduler.blackbox_v2_runner import _metadata_state_sha256
+
+    assert _metadata_state_sha256(_identity_metadata()) == (
+        "68c8c2390a4962311eda2b9b3c71895c567774b1b72d421e37a4bb0bd3e6e16a"
+    )
+
+
+def test_state_metadata_identity_ignores_new_default_fields_but_tracks_non_default():
+    from dataclasses import dataclass
+
+    from scheduler.blackbox_v2_runner import _metadata_state_sha256
+
+    @dataclass(frozen=True)
+    class _Extended(BlackboxMetadata):
+        future_option: str = "off"
+
+    base = _metadata_state_sha256(_identity_metadata())
+    fields = asdict(_identity_metadata())
+    assert _metadata_state_sha256(_Extended(**fields)) == base
+    assert _metadata_state_sha256(_Extended(**fields, future_option="on")) != base
+    assert _metadata_state_sha256(_identity_metadata(input_profile="raw_wind_v1")) != base

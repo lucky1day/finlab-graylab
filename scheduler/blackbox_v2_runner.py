@@ -11,7 +11,7 @@ import sys
 import tempfile
 import time
 from contextlib import nullcontext
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, fields, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, ContextManager, Sequence
@@ -556,6 +556,25 @@ def run_blackbox_backtest(
     return records
 
 
+# 状态身份的元数据口径冻结在这 12 个字段（2026-11 生产已按此口径重建）。
+# 之后新增的 metadata 字段取默认值时不进入哈希，避免“加字段 = 全部有状态方案作废重建”；
+# 取非默认值才进入哈希。要把新字段改为必入哈希，须同步评估并重建所有有状态方案的状态。
+_STATE_IDENTITY_METADATA_FIELDS = frozenset({
+    "schema_version", "scheme_id", "name", "algorithm_version", "target_tenor", "task_type",
+    "horizon", "target_rule", "frequency", "description", "owner", "input_profile",
+})
+
+
+def _metadata_state_sha256(metadata) -> str:
+    values = asdict(metadata)
+    payload = {
+        field.name: values[field.name]
+        for field in fields(metadata)
+        if field.name in _STATE_IDENTITY_METADATA_FIELDS or values[field.name] != field.default
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
 def _state_identities(metadata, script_path, data_dir, data_snapshot_id, profile):
     """绑定实际执行字节与输入；不以 generation 变化直接判定算法缓存失效。"""
     runtime = _python_runtime(profile)
@@ -585,7 +604,7 @@ def _state_identities(metadata, script_path, data_dir, data_snapshot_id, profile
     digest.update(str(runtime.executable).encode())
     identity = {
         "script_sha256": hashlib.sha256(Path(script_path).read_bytes()).hexdigest(),
-        "metadata_sha256": hashlib.sha256(json.dumps(asdict(metadata), sort_keys=True).encode()).hexdigest(),
+        "metadata_sha256": _metadata_state_sha256(metadata),
         "runtime_sha256": digest.hexdigest(),
     }
     data = _resolve_controlled_path(data_dir, label="state data-dir")
