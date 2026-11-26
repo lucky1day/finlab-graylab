@@ -110,7 +110,7 @@ deploy/runtime root 必须是 operator 拥有的真实目录，不能 group/worl
 
 不得在私有配置或 plist 重复覆盖这些变量。同一主机、runtime root、commit 的第三方 cache 可复用，
 不同 commit 路径隔离；路径存在不证明内容可跨版本复用。DataBridge、输入 artifact 和 Blackbox
-派生状态须按[输入合同](../docs/blackbox_v2/data_bridge_v1/README.md)及[状态操作](../docs/sop/BLACKBOX_V2_PLATFORM_ONBOARDING_V1.md#51-增量方案的显式预热重建)核验，不能以第三方 cache 代替。
+派生状态须按[输入合同](../docs/blackbox_v2/data_bridge_v1/README.md)及[状态操作](../docs/sop/BLACKBOX_V2_PLATFORM_ONBOARDING_V1.md#51-增量方案的显式预热重建)与[身份兼容和检查点恢复](../docs/sop/BLACKBOX_V2_PLATFORM_ONBOARDING_V1.md#52-状态身份兼容检查点与缺口恢复)核验，不能以第三方 cache 代替。
 Blackbox frozen manifest 的 selector 对 Linux x86_64 使用 linux-64、Mac arm64 使用 osx-arm64，其他平台拒绝。
 
 Mac3 launcher 从已经解析的精确 release 读取 `.bfl-release.env`，再唯一派生 runtime 下

@@ -578,3 +578,156 @@ def test_state_metadata_identity_ignores_new_default_fields_but_tracks_non_defau
     assert _metadata_state_sha256(_Extended(**fields)) == base
     assert _metadata_state_sha256(_Extended(**fields, future_option="on")) != base
     assert _metadata_state_sha256(_identity_metadata(input_profile="raw_wind_v1")) != base
+
+
+def test_legacy_state_metadata_identity_matches_pre_input_profile_formula():
+    """c2daebf 之前的旧口径：整个 metadata（当时无 input_profile）直接哈希；登记的等价口径必须逐字复现它。"""
+    from scheduler.blackbox_v2_runner import _legacy_metadata_state_sha256
+
+    metadata = _identity_metadata()
+    legacy_payload = {key: value for key, value in asdict(metadata).items() if key != "input_profile"}
+    assert _legacy_metadata_state_sha256(metadata) == hashlib.sha256(
+        json.dumps(legacy_payload, sort_keys=True).encode()).hexdigest()
+    # input_profile 非默认时语义已变，不得套用旧口径。
+    assert _legacy_metadata_state_sha256(_identity_metadata(input_profile="raw_wind_v1")) is None
+
+
+def _npz_payload(cutoff: str) -> bytes:
+    import io
+
+    import numpy as np
+
+    buffer = io.BytesIO()
+    np.savez(buffer, header=np.array(json.dumps({"cutoff": cutoff})))
+    return buffer.getvalue()
+
+
+def _identity_session(binding: StateBinding, work: Path, *, metadata_sha: str, script_sha: str = "a" * 64,
+                      alternates: tuple[dict, ...] = ()) -> StateSession:
+    work.mkdir(parents=True)
+    (work / "output").mkdir()
+    return StateSession(
+        binding, work_dir=work,
+        identity={"script_sha256": script_sha, "metadata_sha256": metadata_sha},
+        input_identity={"schema": "data-bridge-v1", "snapshot_id": "snapshot-1"},
+        identity_alternates=alternates,
+    )
+
+
+def test_registered_legacy_identity_is_read_and_upgraded_on_publish(tmp_path: Path) -> None:
+    """旧口径状态在登记等价后继续增量；发布时写回当前口径，之后不再依赖兼容登记。"""
+    from scheduler.blackbox_state import _decode, read_regular_bytes
+
+    binding = _binding(tmp_path, rebuild=True)
+    with _identity_session(binding, tmp_path.resolve() / "w0", metadata_sha="old") as session:
+        session.output_path.write_bytes(_npz_payload("2026-07-14"))
+        session.publish()
+    binding = replace(binding, rebuild=False)
+    legacy = {"script_sha256": "a" * 64, "metadata_sha256": "old"}
+
+    with pytest.raises(ValueError, match="identity mismatch"):
+        with _identity_session(binding, tmp_path.resolve() / "w1", metadata_sha="new"):
+            pass
+    with pytest.raises(ValueError, match="identity mismatch"):  # 只放宽登记的字段，其余差异仍拒绝
+        with _identity_session(binding, tmp_path.resolve() / "w2", metadata_sha="new",
+                               script_sha="b" * 64,
+                               alternates=({"script_sha256": "b" * 64, "metadata_sha256": "old"},)):
+            pass
+    with _identity_session(binding, tmp_path.resolve() / "w3", metadata_sha="new", alternates=(legacy,)) as session:
+        assert session.input_path is not None
+        session.output_path.write_bytes(_npz_payload("2026-07-15"))
+        session.publish()
+    header, _ = _decode(read_regular_bytes(_canonical(binding), 32 * 1024 * 1024))
+    assert header["identity"]["metadata_sha256"] == "new"
+    with _identity_session(binding, tmp_path.resolve() / "w4", metadata_sha="new") as session:
+        assert session.input_path is not None
+
+
+def test_checkpoints_are_written_pruned_and_staged_for_incremental_backfill(tmp_path: Path) -> None:
+    from scheduler.blackbox_state import (
+        CHECKPOINT_KEEP_RECENT, _checkpoints_to_keep, list_checkpoints, stage_checkpoint,
+    )
+
+    binding = _binding(tmp_path, rebuild=True)
+    for index, cutoff in enumerate(("2026-07-13", "2026-07-14", "2026-07-15")):
+        if index:
+            binding = replace(binding, rebuild=False)
+        with _identity_session(binding, tmp_path.resolve() / f"w{index}", metadata_sha="m") as session:
+            session.output_path.write_bytes(_npz_payload(cutoff))
+            session.publish()
+    root = binding.root
+    assert [cutoff for cutoff, _ in list_checkpoints(root, "state_trial", "version-1")] == [
+        "2026-07-13", "2026-07-14", "2026-07-15"]
+
+    backfill_root = tmp_path.resolve() / "backfill"
+    report = stage_checkpoint(source_root=root, target_root=backfill_root, scheme_id="state_trial",
+                              version="version-1", before_feature_date="2026-07-15")
+    assert report["checkpoint_cutoff"] == "2026-07-14"
+    staged = backfill_root / "state_trial" / "version-1.state"
+    assert staged.read_bytes() == dict(list_checkpoints(root, "state_trial", "version-1"))["2026-07-14"].read_bytes()
+    assert stat.S_IMODE(staged.stat().st_mode) == 0o600
+    with pytest.raises(ValueError, match="refusing to overwrite"):
+        stage_checkpoint(source_root=root, target_root=backfill_root, scheme_id="state_trial",
+                         version="version-1", before_feature_date="2026-07-15")
+    with pytest.raises(ValueError, match="no Blackbox state checkpoint"):
+        stage_checkpoint(source_root=root, target_root=tmp_path.resolve() / "other", scheme_id="state_trial",
+                         version="version-1", before_feature_date="2026-07-13")
+
+    # 裁剪：最近 CHECKPOINT_KEEP_RECENT 份全留，更早的每个 ISO 周留最新一份。
+    from datetime import date, timedelta
+
+    days = [(date(2026, 1, 1) + timedelta(days=offset)).isoformat() for offset in range(120)]
+    kept = _checkpoints_to_keep(days)
+    assert set(days[-CHECKPOINT_KEEP_RECENT:]) <= kept
+    older = sorted(kept - set(days[-CHECKPOINT_KEEP_RECENT:]))
+    assert len({date.fromisoformat(item).isocalendar()[:2] for item in older}) == len(older)
+
+
+def test_checkpoint_failure_never_breaks_a_published_state(tmp_path: Path) -> None:
+    """检查点只是恢复加速：payload 读不出 cutoff 时状态照常发布，只是没有检查点。"""
+    from scheduler.blackbox_state import list_checkpoints
+
+    binding = _binding(tmp_path, rebuild=True)
+    with _identity_session(binding, tmp_path.resolve() / "w0", metadata_sha="m") as session:
+        session.output_path.write_bytes(b"opaque")
+        session.publish()
+    assert _canonical(binding).is_file()
+    assert list_checkpoints(binding.root, "state_trial", "version-1") == []
+
+
+def test_old_metadata_hash_state_keeps_serving_through_real_predict_path(delivery: dict, tmp_path: Path) -> None:
+    """端到端：按旧口径落盘的状态不需要重建，真实增量路径直接接上，并把状态升级到当前口径。"""
+    from scheduler.blackbox_state import _decode, _encode, read_regular_bytes
+    from scheduler.blackbox_v2_runner import _legacy_metadata_state_sha256, _metadata_state_sha256
+
+    binding = _initialize(delivery, tmp_path)
+    canonical = _canonical(binding)
+    header, payload = _decode(canonical.read_bytes())
+    legacy = _legacy_metadata_state_sha256(delivery["metadata"])
+    assert header["identity"]["metadata_sha256"] == _metadata_state_sha256(delivery["metadata"]) != legacy
+    header["identity"]["metadata_sha256"] = legacy          # 模拟 c2daebf 之前落盘的旧状态
+    canonical.write_bytes(_encode(header, payload))
+
+    result = run_blackbox_predict(**delivery, request=_request("second"), state=binding)
+    assert result.predicted_direction == -1                    # 状态被真实复用（首个 request 之后的序列）
+    upgraded, _ = _decode(read_regular_bytes(canonical, 32 * 1024 * 1024))
+    assert upgraded["identity"]["metadata_sha256"] == _metadata_state_sha256(delivery["metadata"])
+
+
+def test_stage_checkpoint_cli_is_bounded_to_exact_version_and_absolute_root(tmp_path: Path) -> None:
+    from unittest.mock import patch
+
+    from harness.cli import _stage_blackbox_checkpoint
+
+    cfg = type("Cfg", (), {"runtime_type": "blackbox_v2", "incremental_state": True,
+                           "scheme_version": "version-1"})()
+    common = dict(project_root=tmp_path, scheme_id="state_trial", expected_scheme_version="version-1",
+                  before_feature_date="2026-07-15", approved_by="operator-test")
+    with patch("harness.cli.load_scheme_config", return_value=cfg):
+        with pytest.raises(ValueError, match="absolute"):
+            _stage_blackbox_checkpoint(**common, backfill_root=Path("relative"))
+        with pytest.raises(ValueError, match="exact version"):
+            _stage_blackbox_checkpoint(**{**common, "expected_scheme_version": "other"},
+                                       backfill_root=tmp_path.resolve() / "backfill")
+    with pytest.raises(ValueError, match="approved_by"):
+        _stage_blackbox_checkpoint(**{**common, "approved_by": " "}, backfill_root=tmp_path.resolve() / "b")

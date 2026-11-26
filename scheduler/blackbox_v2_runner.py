@@ -575,6 +575,22 @@ def _metadata_state_sha256(metadata) -> str:
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
+# 登记的“语义等价旧口径”：c2daebf 之前 metadata 没有 input_profile，状态哈希覆盖其余字段。
+# input_profile 取默认值时语义与旧版一致，旧状态可继续使用；发布时写回当前口径，随每日增量自动升级。
+# 以后再改口径，只能在这里新增一条可证明等价的登记，不能放宽脚本、环境、manifest 或输入血统的校验。
+_LEGACY_STATE_METADATA_FIELDS = _STATE_IDENTITY_METADATA_FIELDS - {"input_profile"}
+
+
+def _legacy_metadata_state_sha256(metadata) -> str | None:
+    values = asdict(metadata)
+    if any(values[field.name] != field.default
+           for field in fields(metadata) if field.name not in _LEGACY_STATE_METADATA_FIELDS):
+        return None
+    payload = {field.name: values[field.name]
+               for field in fields(metadata) if field.name in _LEGACY_STATE_METADATA_FIELDS}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
 def _state_identities(metadata, script_path, data_dir, data_snapshot_id, profile):
     """绑定实际执行字节与输入；不以 generation 变化直接判定算法缓存失效。"""
     runtime = _python_runtime(profile)
@@ -638,7 +654,11 @@ def _state_session(state, root, metadata, script_path, data_dir, data_snapshot_i
         if hashlib.sha256(raw).hexdigest() != state.manifest_hash or load_metadata_bytes(raw) != metadata:
             raise ValueError("Blackbox state metadata differs from pinned exact version")
         identity["manifest_sha256"] = state.manifest_hash
-    return StateSession(state, work_dir=root, identity=identity, input_identity=input_identity)
+    legacy = _legacy_metadata_state_sha256(metadata)
+    alternates = [] if legacy is None or legacy == identity["metadata_sha256"] else [
+        {**identity, "metadata_sha256": legacy}]
+    return StateSession(state, work_dir=root, identity=identity, input_identity=input_identity,
+                        identity_alternates=alternates)
 
 
 def _verify_state_execution(session, metadata, script_path, data_dir, data_snapshot_id, profile):
