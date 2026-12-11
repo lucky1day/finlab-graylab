@@ -6,6 +6,21 @@
 
 本文只保留灰度实验室尚未闭环的事项。全局目标、已定决策与完成标准以 `/Users/macstudio0/最终提示词-20261022.md` 为准；当前事实见[当前状态](CURRENT_STATUS.md)，生产规则见[生产信号与调度治理](architecture/PRODUCTION_SCHEDULING_GOVERNANCE.md)。已完成事项通过 Git、外置材料、数据库与目标机日志追溯，不在本文维护副本。
 
+## 超级因子方案接入（2026-12-11 起）
+
+把独立 demo（Mac `localhost:18120`，库 `bfl_super_factor_live`）上的 74 个超级因子方案按[合同](architecture/SUPER_FACTOR_LAB.md)接入两端，顺序 sf（15）→ c23（23）→ curated（36）；每批先历史验证、再上线与每日观察，每日观察不阻塞下一批的历史验证。
+
+1. **sf 历史验证**：2026-12-11 两端完成。原生实现下两端有 5 条方向不同（arm64 FMA/libm/BLAS 末位差异经因子切分放大）；
+   接入[确定性数值运行时](architecture/SUPER_FACTOR_LAB.md#5-环境)后，265 因子 1,098 列与全历史 14,735 条预测两端逐字节相同
+   （各用本机 snapshot，ECS 与 Mac3 的 digest 不同但差异单元格不在 sf 输入内）。新实现与交付历史（demo 3,181 行）6 条不同：
+   README 已记录的 3 条 + 交付当初在 arm64 上计算的 3 个临界点（2025-07-28、2025-08-01、2026-09-22）。待用户与 `lw` 确认后上线。
+   两端一致判据已改为 sf 实际输入（因子面板 + 标签）的 `input_digest`，不再要求整份快照 `business_digest` 相同。
+2. **sf 上线**：两端 migration 029 → 晋级 release → `register --cohort sf` → 导入 demo 历史（截至切换日 D，insert-only，不带原主键）→ 安装并加载 `super-factor` 定时模板；并行期 demo 定时改到 09:40/19:10。
+   用户 2026-12-11 授权：demo 历史预测作为**一次性初始导入**复制到两端（不是持续复制）；owner：sf → `lw`，c23/curated → `jj`。
+3. **sf 每日观察**：上线后连续 3 个交易日，ECS、Mac3、demo 三方当日产出逐行一致。
+4. **c23、curated**：迁移交付（只保留运行时文件）、补 runner 批次构建、重复 1–3；curated 前确认 ECS 计算环境一致。
+5. **退役 demo**：三批都完成每日观察后停 demo 两个 launchd 任务，库保留 2 周后 mysqldump 备份再删；两端每日比对长期保留并列入 Mac 监控。
+
 ## 阶段 D 收尾
 
 1. **5 个交易日观察**：2026-10-26 实盘对照通过：06:36 两端 `business_digest` 相同（`eddae1880ea8`）；07:25 当日预测 Mac 58 / ECS 55，共有 55 条逐字段 0 差异（含 lw 5 套首日），Mac 多出 3 条为 W4 日频，两端无失败 run。继续观察至 10-30（ECS 连续 5 个交易日无回归），通过后由用户确认阶段 D 完成。

@@ -1,0 +1,38 @@
+{
+  "scheme_id": "sf_monthly_5Y_rank_vote_cross_v1",
+  "task": "monthly",
+  "tenor": "5Y",
+  "source_commit": "a786941fbf4b758cc04865037054c647be415a93",
+  "research_cutoff": "2026-08-18",
+  "training_seed": 20261115,
+  "frozen_sources": {
+    "factor_lab.py": "factor_lab.py",
+    "run_frozen.py": "run_frozen_template.py",
+    "requirements.txt": "requirements-research.txt",
+    "periodic_lab.py": "periodic_lab.py"
+  },
+  "research_snapshot_manifest_sha256": "5461b73eaf98b8784f8abc06be1b26b380bc1c5e8568b94266497b7d19605bb8",
+  "validation_lock_sha256": "f6f20f54d9e26b478d3c31024e7dab62764569c154a5a37862fa2f557f88d9cc",
+  "frozen_candidate_id": "rank_vote_cross_3",
+  "config": {
+    "model": "vote",
+    "months": 60,
+    "pool": "all",
+    "selector": "guarded_ic",
+    "k": 20,
+    "ic_floor": 0.04,
+    "cadence": "monthly",
+    "q": 0.35,
+    "delta": 0.04,
+    "strength": 0.08,
+    "rounds": 60,
+    "shrink": 0.0,
+    "l1_ratio": 0.25,
+    "vote_aggregation": "mean",
+    "transform": "empirical_rank",
+    "half_life_months": null,
+    "balance_classes": false
+  },
+  "historical_admission_rule": "docs/九格研究协议.md",
+  "private_oos_status": "pending_user_evaluation"
+}

@@ -19,6 +19,7 @@ from shared.data_bridge.validation import (
     LEGACY_FOUR_FILENAMES,
 )
 from shared._input_artifacts.contract import (
+    BACKTEST_ARTIFACT_ROOT,
     DEFAULT_OUTPUT_ROOT,
     BLACKBOX_SNAPSHOT_ROOT,
     BLACKBOX_GENERATION_SNAPSHOT_ROOT,
@@ -68,8 +69,15 @@ from shared._input_artifacts.runtime_view import (
 from shared._input_artifacts.files import (
     _snapshot_file_fingerprints,
 )
+from shared._input_artifacts.super_factor_labels import (
+    SuperFactorLabelConflict,
+    build_super_factor_label_artifact,
+)
 
 __all__ = [
+    'SuperFactorLabelConflict',
+    'build_super_factor_label_artifact',
+    'BACKTEST_ARTIFACT_ROOT',
     'SNAPSHOT_FILENAMES',
     'BlackboxInputBundle',
     'BlackboxSnapshot',

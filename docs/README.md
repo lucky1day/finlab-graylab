@@ -10,6 +10,7 @@
 |---|---|
 | 了解部署与剩余工作 | [当前状态](CURRENT_STATUS.md) → [待办](TODO.md)；现场可能已变化，操作前重新读回 |
 | 接收或修订算法 | [入库导航](onboarding/README.md) → Blackbox 上游/平台 SOP → [接管清单](blackbox_v2/PRODUCTION_READINESS.md) |
+| 接入或运行超级因子方案 | [超级因子方案合同](architecture/SUPER_FACTOR_LAB.md) → [部署手册](../deploy/README.md) → [调度治理](architecture/PRODUCTION_SCHEDULING_GOVERNANCE.md) |
 | 维护 W4 固定版本运行 | [W4 运行维护](sop/NATIVE_V1_MAINTENANCE_SOP.md) → 调度治理；不进入 Native 版本修订、准入或再激活 |
 | 修改平台实现 | [代码架构](architecture/CODE_ARCHITECTURE.md) → [共享契约](architecture/SCHEME_CONTRACT.md) → 对应运行时合同 → [测试矩阵](development/TEST_MATRIX.md)选择检查 |
 | 框架治理与重构 | [框架治理计划](plans/FRAMEWORK_AUDIT_AND_OPTIMIZATION_PLAN.md)（约束、批次与暂缓项）→ 代码架构 |
@@ -39,6 +40,7 @@
 | [预测语义](architecture/PREDICTION_SEMANTICS.md) | 三日期、日历、事实键、Actual、分区和统计定义 |
 | [源算法保真](architecture/SOURCE_ALGORITHM_FIDELITY.md) | L0/L1/L2、历史口径、迁移等价与旧依赖退役边界 |
 | [Harness 架构](architecture/HARNESS_ARCHITECTURE.md) | Blackbox 验证、命令作用域与事务边界 |
+| [超级因子方案合同](architecture/SUPER_FACTOR_LAB.md) | 第二类方案的定位、接入清单、批处理链路、输入、环境、调度语义、两端一致与接入流程 |
 | [入库导航](onboarding/README.md) | 场景选择、阅读顺序及入库相关验证 |
 | [平台开发测试矩阵](development/TEST_MATRIX.md) | 按平台代码改动类型选择的公共合同测试 |
 | [平台入库 SOP](sop/BLACKBOX_V2_PLATFORM_ONBOARDING_V1.md) | Intake 到自然运行观察的端到端操作步骤、同 ID 修订、补缺及状态重建 |

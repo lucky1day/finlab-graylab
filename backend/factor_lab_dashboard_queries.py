@@ -20,6 +20,37 @@ from backend.factor_lab_dashboard_semantics import (
 
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class DashboardTables:
+    """一类方案的登记、预测和回测表；Actual 与标的表共用。
+
+    表名只来自下方固定常量，不接受外部输入，因此可以安全拼入 SQL。
+    ``lab`` 是 Dashboard 输出的方案类别；``backtest_runs`` 为 None 时该类方案没有回测运行记录。
+    """
+
+    lab: str
+    registry: str
+    predictions: str
+    backtest_runs: str | None
+
+
+FACTOR_LAB_TABLES = DashboardTables(
+    lab="factor_lab",
+    registry="t_scheme_registry",
+    predictions="t_scheme_predictions",
+    backtest_runs="t_backtest_runs",
+)
+SUPER_FACTOR_LAB_TABLES = DashboardTables(
+    lab="super_factor",
+    registry="t_super_factor_registry",
+    predictions="t_super_factor_predictions",
+    backtest_runs=None,
+)
+# Dashboard 唯一接口按此顺序读取并在服务端合并各类方案。
+DASHBOARD_TABLE_GROUPS = (FACTOR_LAB_TABLES, SUPER_FACTOR_LAB_TABLES)
+
 MAX_REGISTRY_SOURCE_ROWS = 1_000
 MAX_TARGET_SOURCE_ROWS = 1_000
 MAX_PRODUCT_PREDICTION_SOURCE_ROWS = 100_000
@@ -197,8 +228,9 @@ def read_active_registry(
     *,
     registry_scheme_id: str | None = None,
     cap: int = MAX_REGISTRY_SOURCE_ROWS,
+    tables: DashboardTables = FACTOR_LAB_TABLES,
 ) -> list[Mapping[str, Any]]:
-    """读取 active Registry 目标；可收敛到一个 composite scheme。"""
+    """读取一类方案的 active Registry 目标，每行附带 ``lab``；可收敛到一个 composite scheme。"""
     scheme_filter = (
         " AND scheme_id = :registry_scheme_id"
         if registry_scheme_id is not None
@@ -208,7 +240,7 @@ def read_active_registry(
         f"""
         SELECT scheme_id, base_scheme_id, runtime_type, name, owner, description,
                horizon, task_type, frequency, target_tenor, status, deployed_at
-        FROM t_scheme_registry
+        FROM {tables.registry}
         WHERE status = :active_status{scheme_filter}
         ORDER BY target_tenor, task_type, scheme_id
         LIMIT :dashboard_source_limit
@@ -217,13 +249,14 @@ def read_active_registry(
     params = {"active_status": "active"}
     if registry_scheme_id is not None:
         params["registry_scheme_id"] = registry_scheme_id
-    return read_bounded_source_rows(
+    rows = read_bounded_source_rows(
         connection,
         statement,
         params,
         dataset="active_registry",
         cap=cap,
     )
+    return [{**row, "lab": tables.lab} for row in rows]
 
 
 def read_selected_backtest_runs(
@@ -231,16 +264,17 @@ def read_selected_backtest_runs(
     registry_rows: list[Mapping[str, Any]],
     *,
     cap: int = MAX_REGISTRY_SOURCE_ROWS,
+    tables: DashboardTables = FACTOR_LAB_TABLES,
 ) -> list[Mapping[str, Any]]:
     """在数据库侧为每个 base scheme 选择唯一最新成功回测。"""
     base_scheme_ids = sorted(
         {str(row["base_scheme_id"]) for row in registry_rows}
     )
-    if not base_scheme_ids:
+    if not base_scheme_ids or tables.backtest_runs is None:
         return []
     data_sources = sorted(set(BACKTEST_DEFAULT_SOURCE_BY_RUNTIME_TYPE.values()))
     statement = text(
-        """
+        f"""
         SELECT id, benchmark_id, scheme_id, data_source, start_date, end_date,
                status, created_at, updated_at
         FROM (
@@ -250,7 +284,7 @@ def read_selected_backtest_runs(
                        PARTITION BY scheme_id
                        ORDER BY updated_at DESC, id DESC
                    ) AS dashboard_selection_rank
-            FROM t_backtest_runs
+            FROM {tables.backtest_runs}
             WHERE status = :success_status
               AND scheme_id IN :base_scheme_ids
               AND data_source IN :data_sources
@@ -307,6 +341,7 @@ def read_product_predictions(
     *,
     feature_date_range: tuple[str, str] | None = None,
     cap: int = MAX_PRODUCT_PREDICTION_SOURCE_ROWS,
+    tables: DashboardTables = FACTOR_LAB_TABLES,
 ) -> list[Mapping[str, Any]]:
     """读取 Detail 所需的有界产品事实。"""
     scopes = _prediction_scopes(registry_rows)
@@ -333,7 +368,7 @@ def read_product_predictions(
         SELECT id, scheme_id, target_tenor, horizon, predict_date,
                feature_date, target_date, predicted_direction,
                backtest_actual_direction
-        FROM t_scheme_predictions
+        FROM {tables.predictions}
         WHERE {where_clause}{date_filter}
         ORDER BY target_date, predict_date, id
         LIMIT :dashboard_source_limit
@@ -354,6 +389,7 @@ def iter_summary_product_predictions(
     *,
     stats: SummaryPredictionReadStats,
     fetch_rows: int = SUMMARY_PREDICTION_FETCH_ROWS,
+    tables: DashboardTables = FACTOR_LAB_TABLES,
 ) -> Iterator[Mapping[str, Any]]:
     """按业务键分组顺序流式读取 Summary 的完整预测历史。"""
     scopes = _prediction_scopes(registry_rows)
@@ -370,7 +406,7 @@ def iter_summary_product_predictions(
         SELECT id, scheme_id, target_tenor, horizon, predict_date,
                feature_date, target_date, predicted_direction,
                backtest_actual_direction
-        FROM t_scheme_predictions
+        FROM {tables.predictions}
         WHERE (scheme_id, target_tenor, horizon) IN (
             {", ".join(scope_placeholders)}
         )

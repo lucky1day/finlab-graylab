@@ -107,6 +107,7 @@ def _scheme(target_tenor: str, *, with_live: bool) -> dict[str, Any]:
     return {
         "scheme_id": f"{BASE_SCHEME_ID}__h1__{target_tenor}",
         "base_scheme_id": BASE_SCHEME_ID,
+        "lab": "factor_lab",
         "is_production": False,
         "name": "Demo Daily",
         "owner": "ALGO-A",

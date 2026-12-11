@@ -17,6 +17,10 @@
   `{"error_code":"dashboard_data_unavailable"}`。
 - active Registry 即使没有预测也出现在 Summary；只聚合已发布事实，不生成占位行或推导应运行状态。
   owner 只取 Registry，缺失/非法则整个请求失败，不回退 Metadata 或仓库映射。
+- 因子实验室（`t_scheme_registry`/`t_scheme_predictions`）与超级因子方案（`t_super_factor_registry`/`t_super_factor_predictions`）
+  由本接口在服务端合并；每条 `schemes[]` 带 `lab`（`factor_lab`/`super_factor`），Actual 与标的表共用。两类方案的 scheme_id
+  或预测范围重复时整个请求失败；超级因子方案没有回测运行映射（`backtest=null`），`is_production` 恒为 false。
+  前端"实验室"筛选只决定列出哪些方案，不改变服务端统计。
 - 读路径不查 run、DataBridge 或日历，不计算 `missing/not_due/no_run`；调度缺口由
   [调度治理](../architecture/PRODUCTION_SCHEDULING_GOVERNANCE.md)处理，不混入产品读模型。
 - 认证与 Dashboard 使用彼此独立的 Backend HTTP Engine；每进程各自 `pool_size=5`、

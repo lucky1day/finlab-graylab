@@ -1,0 +1,38 @@
+{
+  "scheme_id": "sf_monthly_3Y_native_pool_l2_v1",
+  "task": "monthly",
+  "tenor": "3Y",
+  "source_commit": "a4e409c855d077a1de86df6c083f4e47a6bdd6c9",
+  "research_cutoff": "2026-08-18",
+  "training_seed": 20261115,
+  "frozen_sources": {
+    "factor_lab.py": "factor_lab.py",
+    "run_frozen.py": "run_frozen_template.py",
+    "requirements.txt": "requirements-research.txt",
+    "periodic_lab.py": "periodic_lab.py"
+  },
+  "research_snapshot_manifest_sha256": "5461b73eaf98b8784f8abc06be1b26b380bc1c5e8568b94266497b7d19605bb8",
+  "validation_lock_sha256": "f59d963d8383ac4f474398890011ef6d8c0602e3b99073226fc73c9bec7e4a67",
+  "frozen_candidate_id": "native_pool_l2_2",
+  "config": {
+    "model": "logit",
+    "months": 60,
+    "pool": "native_all",
+    "selector": "half_ic",
+    "k": null,
+    "ic_floor": 0.04,
+    "cadence": "monthly",
+    "q": 0.35,
+    "delta": 0.04,
+    "strength": 0.28,
+    "rounds": 60,
+    "shrink": 0.0,
+    "l1_ratio": 0.25,
+    "vote_aggregation": "mean",
+    "transform": "robust_z",
+    "half_life_months": null,
+    "balance_classes": true
+  },
+  "historical_admission_rule": "docs/九格研究协议.md",
+  "private_oos_status": "pending_user_evaluation"
+}

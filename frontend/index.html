@@ -70,6 +70,14 @@
                     <option value="live">仅实盘</option>
                   </select>
                 </label>
+                <strong>实验室</strong>
+                <label class="factor-source-select">
+                  <select id="factorLabFilter" aria-label="实验室">
+                    <option value="all">全部</option>
+                    <option value="factor_lab">因子实验室</option>
+                    <option value="super_factor">超级因子</option>
+                  </select>
+                </label>
                 <div class="factor-date-input">
                   <label for="factorStartDate">特征基准日起始日期</label>
                   <div class="factor-date-control">
@@ -143,6 +151,7 @@
                       <th><button type="button" class="factor-ranking-sort" data-factor-rank-sort="upPrecision" aria-sort="none">上涨准确率</button></th>
                       <th><button type="button" class="factor-ranking-sort" data-factor-rank-sort="downPrecision" aria-sort="none">下跌准确率</button></th>
                       <th>部署时间</th>
+                      <th>实验室</th>
                       <th>来源</th>
                       <th>备注</th>
                     </tr>
@@ -330,7 +339,7 @@
       <div class="factor-date-picker-foot">选好日期后，点击「应用区间」</div>
     </div>
     <script src="factor-lab-http.js?v=d7d829feb49aa2c3cb7b59caec47d3f1d464be55817ac6536c56875951cc1ef4"></script>
-    <script src="aifin-shell.js?v=3bcf2a0bd3ffa1173ad26374940138315820396177ef21f60f7b7f7760658748"></script>
+    <script src="aifin-shell.js?v=89b2638387214553ee6609f37143479881b7d743d3a226e397e060b320bb4844"></script>
     <script src="auth-shell.js?v=e20e7e62ab831d0c07267651c406c13813cdfab1e8bf0f1fad54db2e1a63a7e7"></script>
   </body>
 </html>

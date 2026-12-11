@@ -31,6 +31,7 @@ DataBridge 配置、数据库连接和算法子进程之前失败。
 | 周频预测 | `weekly-predictions` / `prediction-weekly` | 周六 11:30 | 对应宿主 prediction runner，`--cadence weekly` |
 | 月频/周期均值 | `monthly-predictions` / `prediction-monthly` | 每日 18:00 到期判断 | `scripts/run_close_predictions.py --control-plane <launchd或systemd> --refresh-start 18:00 --refresh-deadline 18:55` |
 | Actuals | `actuals` / `actuals` | 每日 08:30、19:00、23:45 | `scheduler.actuals_runner` |
+| 超级因子方案 | `super-factor` / `super-factor` | 每日 09:10、18:40 | `python -m scheduler.super_factor_runner run`（语义见[超级因子方案合同](../docs/architecture/SUPER_FACTOR_LAB.md#6-调度语义)） |
 
 Mac3 label 前缀为 `com.bond-factor-lab.`，ECS 为 `bond-factor-lab-` 的 service/timer。
 所有 one-shot 使用 `bond_factor_lab_service`、绝对 cwd 和独立外置日志，不保存凭证。
