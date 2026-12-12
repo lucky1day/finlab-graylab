@@ -152,9 +152,11 @@ Dashboard 只从产品事实表聚合逐点结果。
 
 ```text
 宿主 one-shot（09:10、18:40）→ python -m scheduler.super_factor_runner run
-  ├─ shared.input_artifacts：ready snapshot（require_fresh）与 sf 标签 artifact
+  ├─ shared.input_artifacts：ready snapshot（require_fresh）、sf 标签 artifact、c23/curated 的截止键
   ├─ super_factor/manifest.json：交付字节校验，active Registry ⊆ 清单
   ├─ 每批一次超级因子构建 + 该批全部方案（Blackbox Runtime Profile 的 conda 环境子进程）
+  │    sf：portable_numerics 启动交付构建脚本；c23：c23_platform_factors.py + 交付 prepare_bridge.py；
+  │    c23/curated 方案经 overlay_boot.py 加载本机确定性 XGBoost 覆盖包（xgboost_portable/）
   └─ scheduler.repository.insert_super_factor_predictions → t_super_factor_predictions
 ```
 

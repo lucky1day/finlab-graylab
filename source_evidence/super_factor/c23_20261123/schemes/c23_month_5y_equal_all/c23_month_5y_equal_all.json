@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "scheme_id": "c23_month_5y_equal_all",
+  "name": "等权排序 全部",
+  "owner": "国债因子研究",
+  "description": "使用精选因子日截止快照，按每月首个决策日回看 4 年，以绝对 Spearman IC 动态选因子，对齐历史分位后做等权平均并映射为收益率方向。周月无有效方向时执行原补位顺序。",
+  "algorithm_version": "2026.11.23.1",
+  "target_tenor": "5Y",
+  "task_type": "monthly",
+  "horizon": 1,
+  "target_rule": "target_month_observation_yield_vs_feature_month_observation_yield"
+}

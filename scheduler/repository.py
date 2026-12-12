@@ -44,6 +44,7 @@ from scheduler.persistence.super_factor import (
     SUPER_FACTOR_RUNTIME_TYPES,
     insert_super_factor_predictions,
     read_super_factor_latest_feature_dates,
+    read_super_factor_latest_predict_dates,
     read_super_factor_registry,
     sync_super_factor_registry,
 )

@@ -34,6 +34,9 @@ DataBridge 配置、数据库连接和算法子进程之前失败。
 | 超级因子方案 | `super-factor` / `super-factor` | 每日 09:10、18:40 | `python -m scheduler.super_factor_runner run`（语义见[超级因子方案合同](../docs/architecture/SUPER_FACTOR_LAB.md#6-调度语义)） |
 
 Mac3 label 前缀为 `com.bond-factor-lab.`，ECS 为 `bond-factor-lab-` 的 service/timer。
+超级因子方案的 c23/curated 批次依赖本机构建的确定性 XGBoost 覆盖包：首次上线或 `super_factor/xgboost_portable/` 变化后，
+在每台主机以服务环境执行一次 `python -m scheduler.super_factor_runner build-xgboost --cmake <cmake 路径>`（Mac3 需 Homebrew
+`libomp`，与官方 XGBoost 包相同），产物在运行时 artifacts 的 `super_factor_xgboost/<源码摘要>/`，缺失时 runner 失败而不回退官方包。
 所有 one-shot 使用 `bond_factor_lab_service`、绝对 cwd 和独立外置日志，不保存凭证。
 Linux timer 的 `Persistent=false` 表示停机或禁用期间不补跑；错过的点按调度治理处理。
 Backend 是独立常驻服务，只监听 loopback，不拥有自然预测写入权。

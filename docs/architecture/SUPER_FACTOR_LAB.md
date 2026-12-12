@@ -1,7 +1,7 @@
 # 超级因子方案合同
 
 **文档状态**：`CURRENT`
-**适用运行时**：`super_factor_frozen`（已接入）；`super_factor_c23`、`super_factor_curated`（待接入）
+**适用运行时**：`super_factor_frozen`（sf）、`super_factor_c23`（c23）、`super_factor_curated`（curated）
 **目标读者**：平台开发、发布与运维人员
 
 本文定义平台第二类方案——超级因子方案——的定位、身份、运行链路、输入、环境、调度语义、两端一致和接入流程。
@@ -10,7 +10,8 @@
 
 ## 1. 定位
 
-超级因子方案依赖一次独立的**超级因子构建**：先从同一份 ready snapshot 构建因子面板，再由同批多个方案消费。
+超级因子方案来自超级因子研究，依赖一次独立的**超级因子构建**：先从同一份 ready snapshot 构建因子面板，再由同批多个方案消费
+（sf 的 265 因子、c23 的 1,725 因子；curated 的 1,057 个精选因子由同一研究冻结，在方案内计算）。
 Blackbox V2 的假设是"一个方案一次独立执行、私有状态不跨方案共享"，把超级因子方案拆成逐方案执行，
 会让每个方案重复构建同一面板，也违背交付形态。因此两类方案分开登记、运行和存储：
 
@@ -21,7 +22,7 @@ Blackbox V2 的假设是"一个方案一次独立执行、私有状态不跨方�
 | 执行 | `scheduler.executor` 逐方案，Harness 入库 | `scheduler.super_factor_runner` 按批构建一次 |
 | 部署范围 | 部署矩阵 | 接入清单 `super_factor/manifest.json`，两端相同 |
 
-判断标准：方案是否依赖超级因子构建。不依赖的新算法仍只走 Blackbox V2。
+判断标准：方案是否来自超级因子研究、依赖其因子构建或冻结因子集。其他新算法仍只走 Blackbox V2。
 
 ## 2. 身份与存储
 
@@ -45,17 +46,17 @@ Blackbox V2 的假设是"一个方案一次独立执行、私有状态不跨方�
        ├─ shared.input_artifacts.get_ready_blackbox_snapshot(require_fresh=True)   未就绪 → 退出码 75，不写库
        ├─ load_manifest()：交付字节校验；active Registry 必须全部在清单内
        ├─ 每个有登记方案的批次：
-       │    ├─ shared.input_artifacts.build_super_factor_label_artifact（sf 训练标签）
-       │    ├─ 一次超级因子构建（计算环境子进程）
-       │    └─ 该批全部方案（计算环境子进程，并行 4）
-       ├─ 对因子面板与标签取 input_digest（第 7 节）
-       ├─ 只保留每个方案已发布最新 feature_date 之后的行
+       │    ├─ sf：训练标签 → 一次 265 因子构建 → 冻结方案输出全历史 → 只保留已发布最新 feature_date 之后的行
+       │    └─ c23 / curated：从已发布最新 predict_date 次日到当天，按平台实盘日期语义排触发日并生成 Request
+       │         → （c23）一次 1,725 因子构建与 C23 DataBridge → 各方案批量 backtest（计算环境子进程，并行 4）
+       ├─ 对方案实际输入取 input_digest（第 7 节）
        └─ scheduler.repository.insert_super_factor_predictions（单事务）
 ```
 
-- `replay --out DIR`：用当前 ready snapshot 重放清单内方案的全历史，只写 CSV 和 `summary.json`（含 snapshot、business_digest、
-  清单摘要、解释器），不读写超级因子表，供历史验证使用。
+- `replay --out DIR`：用当前 ready snapshot 重放清单内方案的全历史（c23/curated 从清单 `history_start` 起），只写 CSV 和
+  `summary.json`（含 snapshot、business_digest、清单摘要、解释器、input_digest、skipped），不读写超级因子表，供历史验证使用。
 - `register --cohort C`：上线时把该批次登记为 active。
+- `build-xgboost --cmake PATH`：每台主机执行一次，构建确定性 XGBoost 覆盖包（第 5 节）。
 - 同一时刻只允许一个 runner（`<artifacts>/super_factor/runner.lock`），工作目录位于 `<artifacts>/super_factor/` 并在结束后删除。
 
 ### 3.1 sf 批次（`super_factor_frozen`）
@@ -65,6 +66,26 @@ Blackbox V2 的假设是"一个方案一次独立执行、私有状态不跨方�
 - 构建：`prepare_inputs.py`（snapshot 四文件 + 指标字典）→ `compute_factors.py`（265 因子）→ 各 `frozen/<id>/run_frozen.py`。
 - 日期：target_date 取方案输出，并与平台同任务日历推导比对（不一致只计数）；predict_date 沿用交付历史口径——T+5/月中收为 feature_date，
   周收为特征周的周六（节假日短周同样记周六）。
+
+### 3.2 c23 批次（`super_factor_c23`）
+
+- 交付：`source_evidence/super_factor/c23_20261123/`（含二进制掩码，按发布规则放在 source_evidence/ 并逐文件批准）。来自国债精选因子策略完整交付 20261123（算法版本 2026.11.23.1），2026-11-25 由 166 个
+  去重为 23 个（每频率×期限保留 equal/ridge/xgb 的 all 档，月中收 5Y/10Y 只留 equal）；只保留运行期追踪到的 1,812 个文件，字节未改。
+- 构建：平台代码 [`super_factor/c23_platform_factors.py`](../../super_factor/c23_platform_factors.py) 复用交付 `recompute.py` 的公式
+  运行时，全部改用 ready snapshot 的数据重算 1,725 因子与标签（交易日标志 = 当日任一目标收益率有报价；交付的冻结观测范围掩码按日期沿用，
+  冻结末日之后全部放开），再由交付 `prepare_bridge.py` 以快照为底表生成含 C23 列的 DataBridge。
+- 日期：周/月频交付以名义决策日（周五 / 15 日）为信号日，节假日时 feature_date 取名义日、daily_cutoff_key 取 C23 DataBridge 中不晚于
+  名义日的最后一个收盘日；目标日仍按平台语义。
+- 方案给不出方向（`no valid direction` 等）的 Request 不入库，计入 `skipped`。
+
+### 3.3 curated 批次（`super_factor_curated`）
+
+- 交付：`super_factor/deliveries/curated_20261116/`。四模型可复现代码 SOP 20261116（Blackbox V2 Contract 1.0），固定 1,057 个精选因子，
+  XGBoost/Ridge/OLS/Logistic × 日频 T+5、周收、月中收 × 3Y/5Y/10Y 共 36 个方案，每个方案自包含（因子在方案内计算），字节未改。
+- 输入为 ready snapshot 本身；方案只读日频表的日期与 11 个字段（`TB1YWI0C`、`TB3YWI0C`、`TB5YWI0C`、`TB7YWI0C`、`TB0YWI0C`、`TB5YWI0V`、
+  `90000007`、`DR007IB0`、`DR007IBC`、`DR007IBH`、`DR007IBL`）及交易日历，清单 `input_projection` 记录这一投影。
+- 方案算不出有限分数（`model score is nonfinite`，如 2026-09-30 源数据缺 DR007 开高低价时 daily_3y 四个方案）的 Request 不入库，
+  计入 `skipped`；该报错不带 request_id，runner 以二分隔离。
 
 ## 4. 输入
 
@@ -88,6 +109,17 @@ Blackbox V2 的假设是"一个方案一次独立执行、私有状态不跨方�
   两端分数差约 1e-13，全历史方向 0 差异。
 - runner 自身与 DataBridge 等 one-shot 相同，运行在 `bond_factor_lab_service`。
 - 2026-12-11 实测：sf 改用该环境（未加确定性运行时）后全历史 14,735 条预测方向与研究环境 0 差异，概率最大差 1.3e-13。
+- c23 因子构建同样经确定性数值运行时（`c23_platform_factors.py` 在主进程与每个工作进程安装）。原生实现下两端 9 组因子矩阵
+  有约 100 万个单元格不同（与输入无关：Mac 用 ECS 快照重算结果与用本机快照相同）；安装后两端逐位相同（2026-12-12 核验）。
+- **确定性 XGBoost**：同输入下官方 XGBoost 在两端训练出不同的树，原因有二：sigmoid/截距用系统 `expf`/`logf`（苹果 libm 与 glibc
+  不同，glibc 还按 CPU 选 FMA 变体）；行/列抽样用 `std::bernoulli_distribution`/`std::shuffle`，其算法由标准库自行实现
+  （libc++ 与 libstdc++ 不同；随机引擎本身由标准规定，两端相同）。[`super_factor/xgboost_portable/`](../../super_factor/xgboost_portable/)
+  在官方 3.1.3 源码上把这几处换成只用双精度四则运算与引擎原始输出的实现，以 `-ffp-contract=off` 在每台主机构建一次
+  （`build-xgboost`），产物放在 `<artifacts>/super_factor_xgboost/<源码摘要>/`，只供 c23/curated 方案子进程经
+  `super_factor/overlay_boot.py` 优先加载，不改动计算环境本身。构建与每次运行前都做固定数据自检（`golden_check.py`），摘要须等于
+  runner 中的 `XGBOOST_GOLDEN`；缺失、被改动或自检不符直接失败，不回退官方包。
+- 2026-12-12 核验：c23 全部 23 个方案全历史 5,251 条两端逐字节相同；改用确定性 XGBoost 前两端 xgb 方案有 118 条方向不同。
+  curated 的 Logistic/Ridge/OLS 两端原生即一致，xgb 方案原生有 77 条方向不同。
 
 ## 6. 调度语义
 
@@ -104,11 +136,12 @@ Blackbox V2 的假设是"一个方案一次独立执行、私有状态不跨方�
 
 ECS 与 Mac3 各自运行、各自写本机库，不复制结果。判据是**方案实际用到的输入相同**，而不是整份 DataBridge 快照相同：
 
-- 冻结方案的全部输入是本批次的因子面板（`factors/`）与训练标签（`labels/`）。runner 每次构建后对两者逐文件取内容摘要
-  （`.gz` 按解压后内容计，与压缩库版本无关），合成批次级 `input_digest`，写入本次每条预测的 `extra.input_digest`，
-  并在运行报告与 `replay` 的 `summary.json` 中给出逐文件摘要。
-- 同一 release、同一计算环境与确定性数值运行时下，两端 `input_digest` 相同时预测方向应一致：因子层逐位相同，建模阶段（sklearn）
-  两端分数差约 1e-13，2026-12-11 全历史 0 差异。`input_digest` 不同时用逐文件摘要定位差异，再回溯到快照中方案依赖的字段。
+- 各批次实际输入：sf 为因子面板（`factors/`）与训练标签（`labels/`）；c23 为 1,725 因子与标签矩阵（`factors/*.npz`，标签在矩阵内）；
+  curated 为快照的 `input_projection` 列。runner 逐文件取内容摘要（`.gz` 按解压后内容、`.npz` 按数组内容计，与压缩库版本和
+  打包时间无关），合成批次级 `input_digest`，写入本次每条预测的 `extra.input_digest`，并在运行报告与 `replay` 的 `summary.json`
+  中给出逐文件摘要。
+- 同一 release、同一计算环境、确定性数值运行时与确定性 XGBoost 下，两端 `input_digest` 相同时预测方向应一致：因子层逐位相同，
+  XGBoost 逐位相同，sklearn 模型两端分数差约 1e-13，2026-12-11/12 全历史 0 差异。`input_digest` 不同时用逐文件摘要定位差异，再回溯到快照中方案依赖的字段。
 - 整份快照的 `business_digest` 可能因方案不用的字段而不同（例如 2026-12-11 ECS 缺 11-17 的 10 个中债曲线值、RSI/MACD 衍生指标末位舍入差异），
   这类差异不影响判据。sf 的 265 个因子只依赖 21 个字段：1Y/3Y/5Y/10Y 活跃券收益率与 5Y 成交量、DR007 开高低收、
   衍生利差 `90000007`（AAA 企业债 1Y − 国债 1Y）及由收益率在引擎内派生的曲线特征。
@@ -117,7 +150,7 @@ ECS 与 Mac3 各自运行、各自写本机库，不复制结果。判据是**�
 
 ## 8. 接入、修订与下线
 
-接入新的超级因子方案（含首批 74 个）：
+接入新的超级因子方案（首批 74 个：sf 15、c23 23、curated 36）：
 
 1. 交付代码按运行期追踪结果放入 `super_factor/deliveries/<name>/`，生成 `SHA256SUMS`，并在清单登记批次与方案；
 2. 检查 scheme_id 与预测范围不与两端现有方案冲突；

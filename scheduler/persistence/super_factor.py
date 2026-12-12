@@ -181,17 +181,28 @@ def read_super_factor_registry(engine: Engine) -> list[dict[str, Any]]:
 
 
 def read_super_factor_latest_feature_dates(engine: Engine) -> dict[tuple[str, str, int], str]:
-    """每个 (scheme_id, target_tenor, horizon) 已发布的最新 feature_date，供补漏起点使用。"""
+    """每个 (scheme_id, target_tenor, horizon) 已发布的最新 feature_date，供 sf 补漏起点使用。"""
+    return _read_latest_dates(engine, "feature_date")
+
+
+def read_super_factor_latest_predict_dates(engine: Engine) -> dict[tuple[str, str, int], str]:
+    """每个 (scheme_id, target_tenor, horizon) 已发布的最新 predict_date，供按触发日运行的批次补漏起点使用。"""
+    return _read_latest_dates(engine, "predict_date")
+
+
+def _read_latest_dates(engine: Engine, column: str) -> dict[tuple[str, str, int], str]:
+    if column not in ("feature_date", "predict_date"):
+        raise ValueError(f"unsupported date column: {column}")
     with engine.connect() as connection:
         rows = connection.execute(
             text(
-                "SELECT scheme_id, target_tenor, horizon, MAX(feature_date) AS last_feature_date "
+                f"SELECT scheme_id, target_tenor, horizon, MAX({column}) AS last_date "
                 "FROM t_super_factor_predictions GROUP BY scheme_id, target_tenor, horizon"
             )
         ).mappings()
         return {
             (str(row["scheme_id"]), str(row["target_tenor"]), int(row["horizon"])): _iso_date(
-                row["last_feature_date"], "feature_date"
+                row["last_date"], column
             )
             for row in rows
         }
