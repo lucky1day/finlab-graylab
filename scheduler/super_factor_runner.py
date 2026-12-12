@@ -490,14 +490,16 @@ def projection_digests(data_dir: Path, projection: Mapping[str, Sequence[str]]) 
 
 
 def _scheme_backtest(
-    script: Path, requests: Sequence[Any], *, data_dir: Path, work: Path, tag: str, python: str, overlay: Path
+    script: Path, requests: Sequence[Any], *, data_dir: Path, work: Path, tag: str, python: str, overlay: Path,
+    portable: bool = False,
 ) -> tuple[pd.DataFrame | None, str]:
     request_path, result_path = work / "requests" / f"{tag}.csv", work / "results" / f"{tag}.csv"
     request_path.parent.mkdir(exist_ok=True)
     result_path.parent.mkdir(exist_ok=True)
     pd.DataFrame([{name: getattr(r, name) for name in REQUEST_FIELDS} for r in requests]).to_csv(request_path, index=False)
     completed = subprocess.run(
-        [python, *_SUBPROCESS_PYTHON_FLAGS, str(OVERLAY_BOOT), str(overlay), str(script), "backtest",
+        [python, *_SUBPROCESS_PYTHON_FLAGS, str(OVERLAY_BOOT), *(["--portable"] if portable else []),
+         str(overlay), str(script), "backtest",
          "--requests", str(request_path), "--data-dir", str(data_dir), "--output", str(result_path)],
         cwd=work, env=_subprocess_env(work / "home"), capture_output=True, text=True, timeout=STEP_TIMEOUT_SEC,
     )
@@ -579,6 +581,7 @@ def request_cohort_rows(
         script = cohort.delivery / "schemes" / metadata.scheme_id / f"{metadata.scheme_id}.py"
         frames, skipped = solve_scheme_requests(
             script, requests, tag=metadata.scheme_id, data_dir=data_dir, work=work, python=python, overlay=overlay,
+            portable=bool(cohort.spec.get("portable_scheme_numerics")),
         )
         return scheme, requests, frames, skipped
 

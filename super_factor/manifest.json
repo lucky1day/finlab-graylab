@@ -39,6 +39,7 @@
           "week_id"
         ]
       },
+      "portable_scheme_numerics": true,
       "source": "四模型可复现代码 SOP 20261116（Blackbox V2 Contract 1.0，固定 1,057 个精选因子）；36 个方案，字节未改"
     }
   },

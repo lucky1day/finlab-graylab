@@ -84,6 +84,9 @@ Blackbox V2 的假设是"一个方案一次独立执行、私有状态不跨方�
   XGBoost/Ridge/OLS/Logistic × 日频 T+5、周收、月中收 × 3Y/5Y/10Y 共 36 个方案，每个方案自包含（因子在方案内计算），字节未改。
 - 输入为 ready snapshot 本身；方案只读日频表的日期与 11 个字段（`TB1YWI0C`、`TB3YWI0C`、`TB5YWI0C`、`TB7YWI0C`、`TB0YWI0C`、`TB5YWI0V`、
   `90000007`、`DR007IB0`、`DR007IBC`、`DR007IBH`、`DR007IBL`）及交易日历，清单 `input_projection` 记录这一投影。
+- 方案在脚本内计算因子，因此方案脚本经确定性数值运行时运行（清单 `portable_scheme_numerics`）：原生实现下两端特征末位不同
+  （中位差 1e-14，个别列经不连续运算放大到 0.04），xgb 方案按月重选的超参数两端不同，全历史 8 条方向不同；安装后两端喂给
+  XGBoost 的矩阵、参数与输出逐位相同（2026-12-12 核验）。c23 方案阶段原生即两端一致，不启用。
 - 方案算不出有限分数（`model score is nonfinite`，如 2026-09-30 源数据缺 DR007 开高低价时 daily_3y 四个方案）的 Request 不入库，
   计入 `skipped`；该报错不带 request_id，runner 以二分隔离。
 
