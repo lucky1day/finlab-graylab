@@ -134,6 +134,7 @@ Blackbox V2 的假设是"一个方案一次独立执行、私有状态不跨方�
 | 漏触发 | `Persistent=false` / launchd 不补触发；下一次触发按"已发布最新 feature_date 之后"自动补齐，18:40 兼作当日补跑 |
 | 失败恢复 | 任一步失败整批不写库并以非零退出；修复后手工执行一次 `run` 或等待下次触发。补漏与自然运行同一入口，不需要另行补缺工具 |
 | 并发 | runner 锁拒绝第二个实例（退出 73） |
+| 空跑 | sf 记录上次成功构建时的快照最新日期、登记方案集合与清单摘要（`<artifacts>/super_factor/sf_last_build.json`），三者都未变时跳过 265 因子构建（报告 `skipped_no_new_data`）；c23/curated 没有新触发日时本就不构建 |
 
 ## 7. 两端一致
 
@@ -149,7 +150,8 @@ ECS 与 Mac3 各自运行、各自写本机库，不复制结果。判据是**�
   这类差异不影响判据。sf 的 265 个因子只依赖 21 个字段：1Y/3Y/5Y/10Y 活跃券收益率与 5Y 成交量、DR007 开高低收、
   衍生利差 `90000007`（AAA 企业债 1Y − 国债 1Y）及由收益率在引擎内派生的曲线特征。
 - 核验时按业务键逐行比较 `predicted_direction`；`input_digest` 相同而方向不同属于缺陷，须排查确定性运行时的覆盖范围；
-  `input_digest` 不同须先定位输入差异，不得以"架构差异"结论放行。工具复用阶段 D 核验工具。
+  `input_digest` 不同须先定位输入差异，不得以"架构差异"结论放行。
+- **每日自动比对**：Mac3 `com.bond-factor-lab.super-factor-parity`（09:45、19:15）运行 `scripts/compare_super_factor_ends.py`，经各端 current release 的 `scripts/export_super_factor_rows.py` 只读导出全表，按业务键逐行比较并比较各批次最近一次 `input_digest`、读取两端定时任务结果，追加到 Mac3 `runtime/logs/super_factor_parity.jsonl`；不一致以退出码 1 记录。按用户要求只记日志，不另行通知。
 
 ## 8. 接入、修订与下线
 

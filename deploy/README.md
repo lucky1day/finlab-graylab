@@ -32,6 +32,7 @@ DataBridge 配置、数据库连接和算法子进程之前失败。
 | 月频/周期均值 | `monthly-predictions` / `prediction-monthly` | 每日 18:00 到期判断 | `scripts/run_close_predictions.py --control-plane <launchd或systemd> --refresh-start 18:00 --refresh-deadline 18:55` |
 | Actuals | `actuals` / `actuals` | 每日 08:30、19:00、23:45 | `scheduler.actuals_runner` |
 | 超级因子方案 | `super-factor` / `super-factor` | 每日 09:10、18:40 | `python -m scheduler.super_factor_runner run`（语义见[超级因子方案合同](../docs/architecture/SUPER_FACTOR_LAB.md#6-调度语义)） |
+| 超级因子两端比对（只读，仅 Mac3） | `super-factor-parity` / — | 每日 09:45、19:15 | `scripts/compare_super_factor_ends.py`，结果写 `runtime/logs/super_factor_parity.jsonl` |
 
 Mac3 label 前缀为 `com.bond-factor-lab.`，ECS 为 `bond-factor-lab-` 的 service/timer。
 超级因子方案的 c23/curated 批次依赖本机构建的确定性 XGBoost 覆盖包：首次上线或 `super_factor/xgboost_portable/` 变化后，

@@ -255,3 +255,37 @@ def test_xgboost_overlay_fails_closed_when_not_built(tmp_path: Path, monkeypatch
     assert len(runner.xgboost_overlay_key()) == 16
     with pytest.raises(RuntimeError, match="build-xgboost"):
         runner.xgboost_overlay("/usr/bin/python3", tmp_path)
+
+
+def test_frozen_build_key_skips_only_when_snapshot_schemes_and_manifest_unchanged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(runner, "SF_LAST_BUILD", tmp_path / "sf_last_build.json")
+    data = tmp_path / "snap"
+    data.mkdir()
+    (data / "daily_output.csv").write_text("date,x\n2026-12-10,1\n2026-12-11,2\n")
+    snapshot = SimpleNamespace(data_dir=data)
+    schemes = [{"scheme_id": "sf_b__h5__5Y"}, {"scheme_id": "sf_a__h1__3Y"}]
+    key = runner._frozen_build_key(schemes, snapshot)
+    assert key["snapshot_last_day"] == "2026-12-11" and key["scheme_ids"] == ["sf_a__h1__3Y", "sf_b__h5__5Y"]
+    assert runner._read_frozen_build_key() is None  # 首次运行没有记录，必须构建
+    runner._write_frozen_build_key(key)
+    assert runner._read_frozen_build_key() == runner._frozen_build_key(list(reversed(schemes)), snapshot)
+    (data / "daily_output.csv").write_text("date,x\n2026-12-11,2\n2026-12-14,3\n")
+    assert runner._read_frozen_build_key() != runner._frozen_build_key(schemes, snapshot)  # 快照出现新日期
+    assert runner._read_frozen_build_key() != runner._frozen_build_key(schemes[:1], snapshot)  # 登记集合变化
+
+
+def test_two_end_comparison_reports_row_and_digest_differences() -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "compare_super_factor_ends", runner.PROJECT_ROOT / "scripts" / "compare_super_factor_ends.py")
+    compare_module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(compare_module)
+    row = lambda sid, target, direction, digest="d1": [sid, "5Y", 5, target, "2026-12-11", "2026-12-10", direction, digest, "2026-12-12"]  # noqa: E731
+    mac = {"rows": [row("sf_a", "2026-12-17", 1), row("c23_b", "2026-12-17", -1), row("c23_b", "2026-12-18", 1)]}
+    same = compare_module.compare(mac, {"rows": [list(r) for r in mac["rows"]]})
+    assert (same["differ_count"], same["only_mac3_count"], same["only_ecs_count"], same["digest_mismatch_cohorts"]) == (0, 0, 0, [])
+    ecs = {"rows": [row("sf_a", "2026-12-17", -1), row("c23_b", "2026-12-17", -1, "d2")]}
+    result = compare_module.compare(mac, ecs)
+    assert result["differ_count"] == 1 and result["only_mac3_count"] == 1
+    assert result["digest_mismatch_cohorts"] == ["c23"]

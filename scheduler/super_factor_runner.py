@@ -82,6 +82,8 @@ MANIFEST_SCHEMA_VERSION = "super-factor-manifest-v1"
 WORK_ROOT = BACKTEST_ARTIFACT_ROOT / "super_factor"
 SHANGHAI = ZoneInfo("Asia/Shanghai")
 EXIT_SNAPSHOT_NOT_READY = 75
+# sf 冻结方案只在快照出现新日期时才可能产生新行；记录上次成功构建的快照日期，避免空跑 265 因子构建。
+SF_LAST_BUILD = WORK_ROOT / "sf_last_build.json"
 STEP_TIMEOUT_SEC = 3600
 FROZEN_WORKERS = 4
 SCHEME_WORKERS = 4
@@ -775,6 +777,13 @@ def command_run(args: argparse.Namespace) -> int:
         latest_predict = read_super_factor_latest_predict_dates(engine)
         for name, schemes in sorted(selected.items()):
             cohort = cohorts[name]
+            build_key = None
+            if cohort.runtime_type == FROZEN_RUNTIME:
+                build_key = _frozen_build_key(schemes, snapshot)
+                if _read_frozen_build_key() == build_key:
+                    report["cohorts"][name] = {"schemes": len(schemes), "skipped_no_new_data": True,
+                                               "inserted": 0, "duplicates": 0}
+                    continue
             work = _work_dir(f"run-{name}-")
             try:
                 if cohort.runtime_type in REQUEST_RUNTIMES:
@@ -799,6 +808,8 @@ def command_run(args: argparse.Namespace) -> int:
                 row["extra"].update(run_date=run_date, data_snapshot_id=snapshot.snapshot_id,
                                     input_digest=result.input_digest)
             insert_result = insert_super_factor_predictions(engine, pending)
+            if build_key is not None:
+                _write_frozen_build_key(build_key)
             report["cohorts"][name] = {
                 "schemes": len(schemes),
                 "target_mismatch": result.target_mismatch,
@@ -809,6 +820,28 @@ def command_run(args: argparse.Namespace) -> int:
             }
     print(json.dumps(report, ensure_ascii=False))
     return 0
+
+
+def _frozen_build_key(schemes: Sequence[Mapping[str, Any]], snapshot: Any) -> dict[str, Any]:
+    """冻结方案的输出只取决于快照最新日期、登记方案集合与接入清单；三者不变则不会产生新行。"""
+    return {
+        "snapshot_last_day": snapshot_last_day(Path(snapshot.data_dir)),
+        "scheme_ids": sorted(str(scheme["scheme_id"]) for scheme in schemes),
+        "manifest_sha256": _sha256(MANIFEST_PATH),
+    }
+
+
+def _read_frozen_build_key() -> dict[str, Any] | None:
+    try:
+        return json.loads(SF_LAST_BUILD.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _write_frozen_build_key(key: Mapping[str, Any]) -> None:
+    temporary = SF_LAST_BUILD.with_suffix(".tmp")
+    temporary.write_text(json.dumps(key, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+    os.replace(temporary, SF_LAST_BUILD)
 
 
 def _request_starts(

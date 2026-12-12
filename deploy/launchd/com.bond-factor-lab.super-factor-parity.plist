@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.bond-factor-lab.super-factor-parity</string>
+  <key>WorkingDirectory</key>
+  <string>/Users/macstudio0/bond-factor-lab-production/current</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/macstudio0/miniconda3/envs/bond_factor_lab_service/bin/python</string>
+    <string>-B</string>
+    <string>-I</string>
+    <string>scripts/compare_super_factor_ends.py</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PYTHONNOUSERSITE</key><string>1</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Hour</key><integer>9</integer><key>Minute</key><integer>45</integer></dict>
+    <dict><key>Hour</key><integer>19</integer><key>Minute</key><integer>15</integer></dict>
+  </array>
+  <key>RunAtLoad</key><false/>
+  <key>StandardOutPath</key>
+  <string>/Users/macstudio0/bond-factor-lab-production/runtime/logs/com.bond-factor-lab.super-factor-parity.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/macstudio0/bond-factor-lab-production/runtime/logs/com.bond-factor-lab.super-factor-parity.err</string>
+</dict>
+</plist>

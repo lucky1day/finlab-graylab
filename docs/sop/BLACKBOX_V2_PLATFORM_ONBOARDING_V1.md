@@ -135,6 +135,7 @@ python -B -m harness activate --scheme-id {scheme_id}
     [策略](../../shared/blackbox_v2/_script_policy.py)或经[受审等价映射](../../shared/blackbox_v2/_script_policy_compat.py)
     指向当前策略，否则按当前策略重新回测；
   - **owner 确认**：首次激活把 Metadata 的 `name/description/owner` 写入 Registry，此后同 ID 修订不再更改。
+  - **备注确认**：`description` 即看板“方案备注”，须为方法论写法（见[上游交付规范](BLACKBOX_V2_UPSTREAM_DELIVERY_V1.md)第 2 节）；不合格时激活前与用户确认，激活后只在 Registry 修正展示字段，不改交付字节。
     激活前与业务确认 Metadata `owner` 正确；不一致时停止，由业务决定上游重新交付（新 exact、重新回测）
     或激活后另行授权更正 Registry，不得自行修改交付字节；
   - 取得该方案明确的激活授权。
