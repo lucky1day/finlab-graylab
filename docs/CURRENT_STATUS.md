@@ -45,6 +45,8 @@
 - 2026-11-09，框架清理 A–F 按最新授权先在 ECS 验收，再由 Mac 晋级同一修正版 `0e13a39c`。两端认证前端三套周频 owner 均为 `lw`，既有历史、封存输入及调度配置摘要不变。见[框架发布验收](/Users/qiyo3/国债期货报告/outputs/framework_release_and_7y_macro_20261109/framework/验收报告.md)。
 - 集成分支为 `codex/develop`；框架清理在隔离分支整合`2af297e9`最终态并验证。开发分支提交不代表新的生产 release；发布以目标机 manifest、current/previous 和进程 cwd 为准。
 
+- 2026-12-12，超级因子方案首批 sf（15 个，owner `lw`）按[超级因子方案合同](architecture/SUPER_FACTOR_LAB.md)双端上线：ECS、Mac3 依序晋级同包 `a7a781e3`（父 `155d70f2`），各执行 migration 029（迁移前平台表已备份：ECS `deployment-backups/promote-a7a781e3-20261212T095051`、Mac3 `runtime/backups/promote-a7a781e3-20261212T095626`），健康检查通过。用户授权在 09:10 新触发点的保护窗口内以 `--force` 切换（该触发点当时两端均未安装，切换前核对无任务运行）。两端看板 165 个原有方案去掉新增 `lab` 字段后与旧 release 输出完全相同。两端 `register --cohort sf` 登记 15 个，按一次性授权导入 demo 历史 3,181 行（sha256 `8c56653e47d7`，`extra.import` 记来源）；手工 `run` 补出特征日 12-11 的 8 条，两端与 demo 逐行一致、`input_digest` 相同，两端各 3,189 行。ECS `bond-factor-lab-super-factor.timer`（09:10/18:40，带 `LANG=C.UTF-8` drop-in）与 Mac3 `com.bond-factor-lab.super-factor`（09:10/18:40）均已加载；并行期 demo `com.super-factor-live.daily` 改到 09:40/19:10（原 plist 备份 `/Users/macstudio0/super-factor-live/runtime/com.super-factor-live.daily.plist.bak-20261212`）。
+
 ## 方案范围与一致性
 
 - 2026-11-09 7Y T+5 入库后，两端看板各159个target，含9个仅在Mac运行的W4历史展示身份。部署矩阵覆盖Mac155个base/159个target、ECS146个base/150个target。三套周频与7Y T+5均已按本机exact激活；配置范围仍不等同Writer资格，以canonical lifecycle、[部署矩阵](../deploy/scheme_deployment_matrix_v1.json)及Registry/version共同核定。W4不部署ECS、不参与跨端预测比较；旧110/121/144/146/155条目均为带日期历史基线。
