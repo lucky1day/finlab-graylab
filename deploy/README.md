@@ -31,8 +31,12 @@ DataBridge 配置、数据库连接和算法子进程之前失败。
 | 周频预测 | `weekly-predictions` / `prediction-weekly` | 周六 11:30 | 对应宿主 prediction runner，`--cadence weekly` |
 | 月频/周期均值 | `monthly-predictions` / `prediction-monthly` | 每日 18:00 到期判断 | `scripts/run_close_predictions.py --control-plane <launchd或systemd> --refresh-start 18:00 --refresh-deadline 18:55` |
 | Actuals | `actuals` / `actuals` | 每日 08:30、19:00、23:45 | `scheduler.actuals_runner` |
+| 超级因子方案 | `super-factor` / `super-factor` | 每日 09:10、18:40 | `python -m scheduler.super_factor_runner run`（语义见[超级因子方案合同](../docs/architecture/SUPER_FACTOR_LAB.md#6-调度语义)） |
 
 Mac3 label 前缀为 `com.bond-factor-lab.`，ECS 为 `bond-factor-lab-` 的 service/timer。
+超级因子方案的 c23/curated 批次依赖本机构建的确定性 XGBoost 覆盖包：首次上线或 `super_factor/xgboost_portable/` 变化后，
+在每台主机以服务环境执行一次 `python -m scheduler.super_factor_runner build-xgboost --cmake <cmake 路径>`（Mac3 需 Homebrew
+`libomp`，与官方 XGBoost 包相同），产物在运行时 artifacts 的 `super_factor_xgboost/<源码摘要>/`，缺失时 runner 失败而不回退官方包。
 所有 one-shot 使用 `bond_factor_lab_service`、绝对 cwd 和独立外置日志，不保存凭证。
 Linux timer 的 `Persistent=false` 表示停机或禁用期间不补跑；错过的点按调度治理处理。
 Backend 是独立常驻服务，只监听 loopback，不拥有自然预测写入权。
@@ -110,7 +114,7 @@ deploy/runtime root 必须是 operator 拥有的真实目录，不能 group/worl
 
 不得在私有配置或 plist 重复覆盖这些变量。同一主机、runtime root、commit 的第三方 cache 可复用，
 不同 commit 路径隔离；路径存在不证明内容可跨版本复用。DataBridge、输入 artifact 和 Blackbox
-派生状态须按[输入合同](../docs/blackbox_v2/data_bridge_v1/README.md)及[状态操作](../docs/sop/BLACKBOX_V2_PLATFORM_ONBOARDING_V1.md#51-增量方案的显式预热重建)核验，不能以第三方 cache 代替。
+派生状态须按[输入合同](../docs/blackbox_v2/data_bridge_v1/README.md)及[状态操作](../docs/sop/BLACKBOX_V2_PLATFORM_ONBOARDING_V1.md#51-增量方案的显式预热重建)与[身份兼容和检查点恢复](../docs/sop/BLACKBOX_V2_PLATFORM_ONBOARDING_V1.md#52-状态身份兼容检查点与缺口恢复)核验，不能以第三方 cache 代替。
 Blackbox frozen manifest 的 selector 对 Linux x86_64 使用 linux-64、Mac arm64 使用 osx-arm64，其他平台拒绝。
 
 Mac3 launcher 从已经解析的精确 release 读取 `.bfl-release.env`，再唯一派生 runtime 下

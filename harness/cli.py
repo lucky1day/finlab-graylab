@@ -134,6 +134,15 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(json.dumps(report, ensure_ascii=False, sort_keys=True))
         return 0
+    if args.command == "stage-blackbox-checkpoint":
+        report = _stage_blackbox_checkpoint(
+            project_root=args.project_root.resolve(), scheme_id=args.scheme_id,
+            expected_scheme_version=args.expected_scheme_version,
+            before_feature_date=args.before_feature_date, backfill_root=args.backfill_root,
+            approved_by=args.approved_by,
+        )
+        print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+        return 0
     if args.command == "gate":
         result = _run_gate(args)
         print(json.dumps(_jsonable(result), ensure_ascii=False, indent=2))
@@ -197,9 +206,40 @@ def _rebuild_blackbox_state(*, project_root: Path, scheme_id: str, predict_date:
     }
 
 
+def _stage_blackbox_checkpoint(*, project_root: Path, scheme_id: str, expected_scheme_version: str,
+                               before_feature_date: str, backfill_root: Path, approved_by: str) -> dict:
+    """把最近的状态检查点复制进隔离补跑目录，使缺口补跑走增量而不是冷启动；不改任何已发布状态。"""
+    from scheduler.blackbox_state import stage_checkpoint
+    from scheduler.blackbox_v2_runner import state_binding_for_scheme
+
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_]{0,199}", scheme_id):
+        raise ValueError("invalid checkpoint scheme_id")
+    if not approved_by.strip() or len(approved_by) > 200:
+        raise ValueError("checkpoint staging requires approved_by")
+    if not backfill_root.is_absolute():
+        raise ValueError("backfill root must be absolute")
+    cfg = load_scheme_config(project_root / "schemes" / scheme_id / "config.yaml")
+    if (cfg.runtime_type != "blackbox_v2" or not cfg.incremental_state
+            or cfg.scheme_version != expected_scheme_version):
+        raise ValueError("checkpoint staging requires matching incremental Blackbox exact version")
+    binding = state_binding_for_scheme(cfg, generation_id="checkpoint-stage", persistent=True)
+    report = stage_checkpoint(
+        source_root=binding.root, target_root=backfill_root, scheme_id=scheme_id,
+        version=cfg.scheme_version, before_feature_date=before_feature_date,
+    )
+    return {"operation": "stage-blackbox-checkpoint", "approved_by": approved_by, **report}
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m harness")
     subparsers = parser.add_subparsers(dest="command", required=True)
+    stage = subparsers.add_parser("stage-blackbox-checkpoint")
+    stage.add_argument("--scheme-id", required=True)
+    stage.add_argument("--expected-scheme-version", required=True)
+    stage.add_argument("--before-feature-date", required=True)
+    stage.add_argument("--backfill-root", required=True, type=Path)
+    stage.add_argument("--approved-by", required=True)
+    stage.add_argument("--project-root", type=Path, default=PROJECT_ROOT)
     rebuild = subparsers.add_parser("rebuild-blackbox-state")
     rebuild.add_argument("--scheme-id", required=True)
     rebuild.add_argument("--predict-date", required=True)

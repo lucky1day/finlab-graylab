@@ -1,0 +1,35 @@
+{
+  "scheme_id": "sf_monthly_10Y_logit_cross_v1",
+  "task": "monthly",
+  "tenor": "10Y",
+  "source_commit": "070c16122993cb09f3ea90a1da4eccd7a9780960",
+  "research_cutoff": "2026-08-18",
+  "training_seed": 20261115,
+  "frozen_sources": {
+    "factor_lab.py": "factor_lab.py",
+    "run_frozen.py": "run_frozen_template.py",
+    "requirements.txt": "requirements-research.txt",
+    "periodic_lab.py": "periodic_lab.py"
+  },
+  "research_snapshot_manifest_sha256": "5461b73eaf98b8784f8abc06be1b26b380bc1c5e8568b94266497b7d19605bb8",
+  "validation_lock_sha256": "7eb00a88ee126b02fbc8d4c69c0c68ac750df4bdc9b0e281508988075abe7576",
+  "frozen_candidate_id": "logit_cross_1",
+  "config": {
+    "model": "logit",
+    "months": 60,
+    "pool": "all",
+    "selector": "half_ic",
+    "k": 5,
+    "ic_floor": 0.04,
+    "cadence": "monthly",
+    "q": 0.35,
+    "delta": 0.04,
+    "strength": 0.06,
+    "rounds": 60,
+    "shrink": 0.0,
+    "l1_ratio": 0.25,
+    "vote_aggregation": "mean"
+  },
+  "historical_admission_rule": "docs/九格研究协议.md",
+  "private_oos_status": "pending_user_evaluation"
+}

@@ -1,7 +1,7 @@
 # 代码架构
 
 **文档状态**：`CURRENT`
-**适用运行时**：`native_adapter`、`blackbox_v2`
+**适用运行时**：`native_adapter`、`blackbox_v2`、超级因子方案（`super_factor_*`）
 **目标读者**：平台开发和代码审计人员
 **定位**：本仓库的代码架构主蓝图，定义分层模型、包依赖方向、运行时调用图和扩展边界。
 
@@ -12,7 +12,7 @@
 **约定式插件 + 分层 + 横切 harness**。
 
 - **分层（Layered）**：自下而上 5 层，依赖只能向下，禁止向上与跨层回指。
-- **插件（Plugin）**：方案通过 `schemes/{scheme_id}/config.yaml` 被发现，再按显式 `runtime_type` 分派；所有新身份只能由 Blackbox V2 Intake 创建。
+- **插件（Plugin）**：方案通过 `schemes/{scheme_id}/config.yaml` 被发现，再按显式 `runtime_type` 分派；除超级因子方案外，所有新身份只能由 Blackbox V2 Intake 创建。超级因子方案由接入清单 `super_factor/manifest.json` 与 `t_super_factor_registry` 定义，按批运行，见[超级因子方案合同](SUPER_FACTOR_LAB.md)。
 - **横切（Cross-cutting）**：`harness/` 横切所有层，合同验证与入库编排，不被任何层依赖；`python -m harness` 是统一机器入口。
 - **环境隔离（Process isolation）**：Native 原生算法在 `forecast_env`，Blackbox V2 只按 `blackbox-v2-v1` Runtime Profile 选择环境与执行预算，服务在 `bond_factor_lab_service`。运行驱动不同，统一输出均收敛到 `PredictionRecord`。
 
@@ -67,6 +67,7 @@
 |---|---|
 | 源输入 | `shared.input_artifacts` 经数据服务/日历构造输入；adapter 与 backtest runner 不自行查询源表 |
 | 预测与生命周期 | `scheduler.repository` 按 runtime/operation 在事务中复核身份并完成 prediction、run 与日志 |
+| 超级因子方案 | `scheduler.repository` 的 `sync_super_factor_registry` / `insert_super_factor_predictions` 在单事务中复核登记范围并 insert-only 写入；标签输入由 `shared.input_artifacts.build_super_factor_label_artifact` 只读产出 |
 | 回测 | `backtests.repository` 保存不可变 `t_backtest_*`；首次产品历史发布另经 scheduler repository |
 | Actual | `scheduler/*_actuals_updater.py` 按任务事实合同更新，既有 UPSERT 不受预测 insert-only 规则外推限制；日频自然刷新从单一源快照写入且不删除历史，尾部删除只允许走独立的精确键修复计划；连接与 Actual SQL 位于 `scheduler.persistence` 内部实现，但调用方仍只经 `scheduler.repository` 统一入口 |
 | 认证 | `backend.auth.repository` 仅写认证三表，账户/会话合同见[认证文档](AUTHENTICATION_AND_ACCOUNT_MANAGEMENT.md) |
@@ -129,6 +130,7 @@ Dashboard 只从产品事实表聚合逐点结果。
 ```
 前端 → backend.main GET /api/factor-lab/dashboard
   └─ backend.factor_lab_dashboard.build_factor_lab_dashboard(engine)
+       ├─ 按 DASHBOARD_TABLE_GROUPS 依次读取因子实验室与超级因子两组登记/预测表，服务端合并，每个方案带 lab
        ├─ 每个请求直接以 dashboard 专用只读 Engine 建立当前视图
        ├─ 同一 connection / repeatable-read readonly transaction
        ├─ factor_lab_dashboard_queries：Registry、产品事实、Actual 与回测元数据查询
@@ -145,6 +147,21 @@ Dashboard 只从产品事实表聚合逐点结果。
 `aifin-shell.js` 保留 payload 校验、刷新状态机和页面渲染。
 公网中继继续使用静态路径精确白名单，因此新增或重命名前端脚本时必须同步更新 Nginx 精确 location，
 并在 Mac3 晋级前验证该资源通过公网入口返回 200；本机静态服务成功不能替代这项检查。
+
+### 4.5 超级因子批处理路径
+
+```text
+宿主 one-shot（09:10、18:40）→ python -m scheduler.super_factor_runner run
+  ├─ shared.input_artifacts：ready snapshot（require_fresh）、sf 标签 artifact、c23/curated 的截止键
+  ├─ super_factor/manifest.json：交付字节校验，active Registry ⊆ 清单
+  ├─ 每批一次超级因子构建 + 该批全部方案（Blackbox Runtime Profile 的 conda 环境子进程）
+  │    sf：portable_numerics 启动交付构建脚本；c23：c23_platform_factors.py + 交付 prepare_bridge.py；
+  │    c23/curated 方案经 overlay_boot.py 加载本机确定性 XGBoost 覆盖包（xgboost_portable/）
+  └─ scheduler.repository.insert_super_factor_predictions → t_super_factor_predictions
+```
+
+runner 不经 `scheduler.executor`、Harness 或部署矩阵，不写 `t_scheme_runs`；交付代码只作为子进程脚本执行，不被平台静态 import。
+调度语义、两端一致与接入流程见[超级因子方案合同](SUPER_FACTOR_LAB.md)。
 
 ## 5. 环境、执行与迁移
 

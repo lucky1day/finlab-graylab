@@ -67,6 +67,18 @@ def _engine():
             start_date DATE, end_date DATE, status TEXT,
             created_at DATETIME, updated_at DATETIME
         )""",
+        """CREATE TABLE t_super_factor_registry (
+            scheme_id TEXT PRIMARY KEY, base_scheme_id TEXT, runtime_type TEXT,
+            name TEXT, owner TEXT, description TEXT, horizon INTEGER,
+            task_type TEXT, frequency TEXT, target_tenor TEXT, status TEXT,
+            deployed_at DATE
+        )""",
+        """CREATE TABLE t_super_factor_predictions (
+            id INTEGER, scheme_id TEXT, target_tenor TEXT, horizon INTEGER,
+            predict_date DATE, feature_date DATE, target_date DATE,
+            predicted_direction INTEGER, backtest_actual_direction INTEGER,
+            extra TEXT
+        )""",
     ]
     with engine.begin() as connection:
         for statement in statements:
@@ -189,6 +201,63 @@ def test_summary_aggregates_feature_months_and_reads_owner() -> None:
         ["2025-12", "backtest", 1, 1, 1, 1, 0, 0, 1, 0, 0, 1, 0],
         ["2026-06", "live", 2, 2, 2, 1, 1, 0, 1, 1, 0, 1, 1],
     ]
+
+
+def _with_super_factor_scheme(engine):
+    """把夹具方案的登记和预测复制为一个超级因子方案（另一个 ID）。"""
+    with engine.begin() as connection:
+        connection.execute(text(
+            "INSERT INTO t_super_factor_registry SELECT * FROM t_scheme_registry"
+        ))
+        connection.execute(text(
+            "INSERT INTO t_super_factor_predictions SELECT * FROM t_scheme_predictions"
+        ))
+        connection.execute(text(
+            "UPDATE t_super_factor_registry SET scheme_id = 'sf_demo__h1__5Y',"
+            " base_scheme_id = 'sf_demo', owner = 'lw',"
+            " runtime_type = 'super_factor_frozen'"
+        ))
+        connection.execute(text(
+            "UPDATE t_super_factor_predictions SET scheme_id = 'sf_demo'"
+        ))
+        connection.execute(text("DELETE FROM t_super_factor_predictions WHERE id = 2"))
+    return engine
+
+
+def test_summary_merges_super_factor_schemes_with_lab_and_shared_actuals() -> None:
+    engine = _with_super_factor_scheme(_engine())
+
+    payload = build_factor_lab_dashboard(engine)
+
+    by_id = {item["scheme_id"]: item for item in payload["schemes"]}
+    assert sorted(by_id) == ["demo_daily__h1__5Y", "sf_demo__h1__5Y"]
+    assert by_id["demo_daily__h1__5Y"]["lab"] == "factor_lab"
+    scheme = by_id["sf_demo__h1__5Y"]
+    assert scheme["lab"] == "super_factor"
+    assert scheme["backtest"] is None
+    assert scheme["is_production"] is False
+    # 实际方向来自共用 Actual 表；超级因子预测只来自自己的表（缺 id=2 那一行）。
+    assert scheme["monthly_rows"] == [
+        ["2026-06", "live", 2, 2, 2, 1, 1, 0, 1, 1, 0, 1, 1],
+    ]
+
+    detail = build_factor_lab_dashboard_detail(
+        engine, scheme_id="sf_demo__h1__5Y", month="2026-06", source="all",
+    )
+    assert detail is not None
+    assert [row[3] for row in detail["rows"]] == ["2026-06-03", "2026-06-04"]
+
+
+def test_summary_rejects_scheme_scope_shared_across_labs() -> None:
+    engine = _with_super_factor_scheme(_engine())
+    with engine.begin() as connection:
+        connection.execute(text(
+            "UPDATE t_super_factor_registry SET scheme_id = 'demo_daily__h1__5Y',"
+            " base_scheme_id = 'demo_daily'"
+        ))
+
+    with pytest.raises(DashboardDataError):
+        build_factor_lab_dashboard(engine)
 
 
 def test_feature_partition_keeps_cross_month_target_actual_and_pending() -> None:
@@ -326,9 +395,10 @@ def test_summary_streams_across_fetch_boundaries_without_changing_counts(
     monkeypatch.setattr(
         dashboard,
         "iter_summary_product_predictions",
-        lambda connection, registry_rows, *, stats: (
+        lambda connection, registry_rows, *, stats, tables: (
             iter_summary_product_predictions(
                 connection, registry_rows, stats=stats, fetch_rows=2,
+                tables=tables,
             )
         ),
     )

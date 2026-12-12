@@ -345,6 +345,7 @@ function schemePayload(taskType, month = "2026-05", source = "backtest") {
     base_scheme_id: "example",
     name: "示例方案",
     owner: "测试维护人",
+    lab: "factor_lab",
     is_production: false,
     description: "",
     horizon: 1,

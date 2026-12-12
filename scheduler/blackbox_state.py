@@ -4,16 +4,24 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import stat
 import tempfile
+from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 from shared.exclusive_file_lock import ExclusiveFileLock
 
+logger = logging.getLogger(__name__)
+
+CHECKPOINT_DIRNAME = "checkpoints"
+CHECKPOINT_KEEP_RECENT = 30   # 最近 30 个检查点全保留
+CHECKPOINT_KEEP_WEEKS = 26    # 更早的每个 ISO 周只保留最新一份，最多 26 周
 
 MAX_STATE_BYTES = 16 * 1024 * 1024
 MAX_HEADER_BYTES = 64 * 1024
@@ -115,18 +123,112 @@ def _decode(content: bytes) -> tuple[dict[str, Any], bytes]:
 
 def read_state_cutoff(path: str | Path) -> str:
     """读取平台 state 信封内层 delivery 的 cutoff，用于只读 seed vintage 判断。"""
+    content = read_regular_bytes(Path(path), _MAX_ENVELOPE_BYTES)
+    _, payload = _decode(content)
+    return _cutoff_from_payload(payload)
+
+
+def _cutoff_from_payload(payload: bytes) -> str:
     import io
 
     import numpy as np
 
-    content = read_regular_bytes(Path(path), _MAX_ENVELOPE_BYTES)
-    _, payload = _decode(content)
     with np.load(io.BytesIO(payload), allow_pickle=False) as archive:
         header = json.loads(str(archive["header"].item()))
     cutoff = str(header.get("cutoff") or "")
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", cutoff):
         raise ValueError("Blackbox state cutoff is invalid")
     return cutoff
+
+
+def _checkpoint_name(version: str, cutoff: str) -> str:
+    return f"{version}.{cutoff}.state"
+
+
+def list_checkpoints(root: Path, scheme_id: str, version: str) -> list[tuple[str, Path]]:
+    """按 cutoff 升序列出某 exact 版本的检查点；只列文件名合法的常规文件。"""
+    directory = Path(root) / scheme_id / CHECKPOINT_DIRNAME
+    if not directory.is_dir():
+        return []
+    pattern = re.compile(rf"{re.escape(version)}\.(\d{{4}}-\d{{2}}-\d{{2}})\.state")
+    found = []
+    for item in directory.iterdir():
+        matched = pattern.fullmatch(item.name)
+        if matched and item.is_file() and not item.is_symlink():
+            found.append((matched.group(1), item))
+    return sorted(found)
+
+
+def _checkpoints_to_keep(cutoffs: Sequence[str]) -> set[str]:
+    """最近 CHECKPOINT_KEEP_RECENT 份全留；更早的每个 ISO 周留最新一份，最多 CHECKPOINT_KEEP_WEEKS 周。"""
+    ordered = sorted(cutoffs)
+    keep = set(ordered[-CHECKPOINT_KEEP_RECENT:])
+    weekly: dict[tuple[int, int], str] = {}
+    for cutoff in ordered[:-CHECKPOINT_KEEP_RECENT]:
+        iso = date.fromisoformat(cutoff).isocalendar()
+        weekly[(iso[0], iso[1])] = cutoff
+    keep.update(weekly[key] for key in sorted(weekly)[-CHECKPOINT_KEEP_WEEKS:])
+    return keep
+
+
+def _write_checkpoint(parent: Path, version: str, content: bytes, payload: bytes) -> None:
+    """把刚发布的信封原样再存一份带 cutoff 的检查点并裁剪；任何失败只记日志，不影响已发布的状态。"""
+    try:
+        cutoff = _cutoff_from_payload(payload)
+        directory = parent / CHECKPOINT_DIRNAME
+        _private_directory(directory)
+        fd, name = tempfile.mkstemp(prefix=".checkpoint-", dir=directory)
+        try:
+            with os.fdopen(fd, "wb") as target:
+                target.write(content)
+                target.flush()
+                os.fsync(target.fileno())
+            os.replace(name, directory / _checkpoint_name(version, cutoff))
+        except BaseException:
+            if os.path.lexists(name):
+                os.unlink(name)
+            raise
+        existing = list_checkpoints(parent.parent, parent.name, version)
+        keep = _checkpoints_to_keep([cutoff_ for cutoff_, _ in existing])
+        for cutoff_, path in existing:
+            if cutoff_ not in keep:
+                path.unlink()
+    except Exception:  # 检查点只是恢复加速，不是正确性依赖
+        logger.warning("Blackbox state checkpoint failed for %s/%s", parent.name, version, exc_info=True)
+
+
+def stage_checkpoint(*, source_root: Path, target_root: Path, scheme_id: str, version: str,
+                     before_feature_date: str) -> dict[str, str]:
+    """把 cutoff 严格早于 before_feature_date 的最新检查点复制到隔离补跑目录，供增量补跑使用。
+
+    只做字节复制：身份、完整性与输入校验由后续增量路径按正常规则执行，不在这里放宽。
+    目标已有状态时拒绝覆盖。
+    """
+    if date.fromisoformat(before_feature_date).isoformat() != before_feature_date:
+        raise ValueError("before_feature_date must be an ISO date")
+    candidates = [(cutoff, path) for cutoff, path in list_checkpoints(source_root, scheme_id, version)
+                  if cutoff < before_feature_date]
+    if not candidates:
+        raise ValueError("no Blackbox state checkpoint earlier than the requested feature date")
+    cutoff, path = candidates[-1]
+    content = read_regular_bytes(path, _MAX_ENVELOPE_BYTES)
+    header, payload = _decode(content)
+    if _cutoff_from_payload(payload) != cutoff:
+        raise ValueError("Blackbox state checkpoint cutoff does not match its name")
+    target_root = Path(target_root)
+    _private_directory(target_root)
+    parent = target_root / scheme_id
+    _private_directory(parent)
+    destination = parent / f"{version}.state"
+    if os.path.lexists(destination):
+        raise ValueError("backfill state already exists; refusing to overwrite")
+    fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "wb") as target:
+        target.write(content)
+        target.flush()
+        os.fsync(target.fileno())
+    return {"scheme_id": scheme_id, "scheme_version": version, "checkpoint_cutoff": cutoff,
+            "state_envelope_sha256": hashlib.sha256(content).hexdigest(), "destination": str(destination)}
 
 
 def _private_directory(path: Path) -> tuple[int, int]:
@@ -144,10 +246,15 @@ class StateSession:
     """一次执行持有方案锁；只有 Result 校验成功后调用 publish。"""
 
     def __init__(self, binding: StateBinding, *, work_dir: Path,
-                 identity: dict[str, str], input_identity: dict[str, Any]) -> None:
+                 identity: dict[str, str], input_identity: dict[str, Any],
+                 identity_alternates: Sequence[dict[str, str]] = ()) -> None:
         self.binding = binding
         self.identity = {**identity, "scheme_id": binding.scheme_id,
                          "scheme_version": binding.scheme_version}
+        # 显式登记的“语义等价的旧口径身份”：读取时接受，发布时一律写回当前口径，状态随每日增量自动升级。
+        self._identity_alternates = [{**alt, "scheme_id": binding.scheme_id,
+                                      "scheme_version": binding.scheme_version}
+                                     for alt in identity_alternates]
         self.input_identity = {**input_identity, "generation_id": binding.generation_id}
         self.input_path: Path | None = None
         self.output_path = work_dir / "output" / "state.bin"
@@ -173,7 +280,7 @@ class StateSession:
                     if self._old is None:
                         raise ValueError("Blackbox state missing; explicit rebuild required")
                     header, self._input = _decode(self._old)
-                    if header["identity"] != self.identity:
+                    if not self._identity_accepted(header["identity"]):
                         raise ValueError("Blackbox state exact identity mismatch; rebuild required")
                     if (not isinstance(header["input"], dict)
                             or header["input"].get("schema") != self.input_identity.get("schema")):
@@ -188,7 +295,7 @@ class StateSession:
                     _MAX_ENVELOPE_BYTES,
                 )
                 header, self._input = _decode(self._old)
-                if header["identity"] != self.identity:
+                if not self._identity_accepted(header["identity"]):
                     raise ValueError(
                         "Blackbox seed state exact identity mismatch"
                     )
@@ -207,6 +314,9 @@ class StateSession:
             self.__exit__(None, None, None)
             raise
 
+    def _identity_accepted(self, stored: object) -> bool:
+        return stored == self.identity or stored in self._identity_alternates
+
     def publish(self) -> dict[str, Any]:
         """验证旧状态未变并发布单文件封装；不写预测数据库。"""
         if self.input_path is not None:
@@ -219,6 +329,8 @@ class StateSession:
         _decode(content)
         if self._destination is not None:
             self._publish_file(content)
+            if not self.binding.backfill:
+                _write_checkpoint(self._destination.parent, self.binding.scheme_version, content, payload)
         if self.binding.backfill:
             state_scope = "backfill"
         elif self._destination is not None:

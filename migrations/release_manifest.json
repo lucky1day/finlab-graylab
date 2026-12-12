@@ -147,6 +147,11 @@
       "version": 28,
       "filename": "028_reduce_concept_surface.sql",
       "sha256": "48dfa818c6acf050aa5c022c382ad54273090a1a580c3264861104a916d38720"
+    },
+    {
+      "version": 29,
+      "filename": "029_add_super_factor_tables.sql",
+      "sha256": "b3bb36bb8c5c6dab4320312ecebe3dbe5985d9e20105a019f185a0e803055cee"
     }
   ]
 }

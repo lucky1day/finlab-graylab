@@ -1,0 +1,34 @@
+{
+  "scheme_id": "sf_Tp5_5Y_vote_tenor_v1",
+  "task": "T+5",
+  "tenor": "5Y",
+  "source_commit": "e7b7fc585648843adfdceecf124bf86b62c3891c",
+  "research_cutoff": "2026-08-18",
+  "training_seed": 20261115,
+  "frozen_sources": {
+    "factor_lab.py": "factor_lab.py",
+    "run_frozen.py": "run_frozen_template.py",
+    "requirements.txt": "requirements-research.txt"
+  },
+  "research_snapshot_manifest_sha256": "5461b73eaf98b8784f8abc06be1b26b380bc1c5e8568b94266497b7d19605bb8",
+  "validation_lock_sha256": "fc954fd3aae1fb54ec8553e577581c305441adbd1bf27dccbfcb7f8d6c8a428a",
+  "frozen_candidate_id": "vote_tenor_1",
+  "config": {
+    "model": "vote",
+    "months": 24,
+    "pool": "tenor",
+    "selector": "half_ic",
+    "k": 10,
+    "ic_floor": 0.06,
+    "cadence": "weekly",
+    "q": 0.35,
+    "delta": 0.04,
+    "strength": 0.08,
+    "rounds": 60,
+    "shrink": 0.0,
+    "l1_ratio": 0.25,
+    "vote_aggregation": "mean"
+  },
+  "historical_admission_rule": "docs/九格研究协议.md",
+  "private_oos_status": "pending_user_evaluation"
+}

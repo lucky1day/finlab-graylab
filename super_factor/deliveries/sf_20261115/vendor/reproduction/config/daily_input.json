@@ -1,0 +1,46 @@
+{
+  "schema_version": "265-input-config-v1",
+  "target_frequency": "daily",
+  "data": {
+    "daily_file": "daily_output.csv",
+    "daily_feature_allowlist": [
+      "TB1YWI0C",
+      "TB3YWI0C",
+      "TB5YWI0C",
+      "TB7YWI0C",
+      "TB0YWI0C",
+      "TB5YWI0V",
+      "90000007",
+      "DR007IB0",
+      "DR007IBC",
+      "DR007IBH",
+      "DR007IBL"
+    ],
+    "weekly_file": "weekly_output.csv",
+    "weekly_date_map_file": "weekly_calendar.csv",
+    "monthly_file": "monthly_output.csv",
+    "weekly_release_lag_bdays": 0,
+    "monthly_shift_periods": 0,
+    "monthly_release_lag_bdays": 0,
+    "foreign_feature_patterns": [
+      "^D(1Y|5Y|10Y)",
+      "^J(1Y|5Y|10Y)",
+      "^JE(1Y|5Y|10Y)",
+      "^K(1Y|5Y|10Y)"
+    ],
+    "foreign_market_lag_bdays": 1,
+    "use_weekly": false,
+    "use_monthly": false,
+    "weekly_last_trading_close": true,
+    "require_known_fields": true,
+    "data_dir": "../data"
+  },
+  "targets": {
+    "3y": "TB3YWI0C",
+    "5y": "TB5YWI0C",
+    "10y": "TB0YWI0C"
+  },
+  "target_kind": "yield",
+  "target_horizon": 5,
+  "period_contract": "unified-predictive-v8"
+}

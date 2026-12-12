@@ -46,7 +46,13 @@ def _registry_dto(
         raise DashboardDataError(
             f"dashboard registry row is not active: scheme_id={scheme_id}"
         )
+    lab = row.get("lab")
+    if lab not in {"factor_lab", "super_factor"}:
+        raise DashboardDataError(
+            f"dashboard registry lab is invalid: scheme_id={scheme_id} lab={lab!r}"
+        )
     return {
+        "lab": lab,
         "scheme_id": scheme_id,
         "base_scheme_id": base_scheme_id,
         "name": _required_text(row.get("name"), field="registry name"),

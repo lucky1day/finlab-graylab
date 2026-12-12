@@ -25,6 +25,7 @@ def at(text: str) -> datetime:
         ("2026-11-14 07:10", "07:30"),  # 周六无日频，只有 data-bridge
         ("2026-11-12 18:55", "20:00"),  # 月度 18:00 与 actuals 19:00 连成一段
         ("2026-11-15 23:50", "00:45"),  # 跨午夜
+        ("2026-11-11 09:05", "10:10"),  # actuals 08:30 与超级因子 09:10 连成一段
     ],
 )
 def test_busy(when, safe_at):
@@ -32,7 +33,7 @@ def test_busy(when, safe_at):
     assert until is not None and until.strftime("%H:%M") == safe_at
 
 
-@pytest.mark.parametrize("when", ["2026-11-11 10:00", "2026-11-15 11:40", "2026-11-15 07:40", "2026-11-12 16:30"])
+@pytest.mark.parametrize("when", ["2026-11-11 10:30", "2026-11-15 11:40", "2026-11-15 07:40", "2026-11-12 16:30"])
 def test_clear(when):
     assert promote.busy_until(at(when)) is None
 

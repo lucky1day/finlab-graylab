@@ -18,6 +18,66 @@
       "type": "tree",
       "sha256": "2ab82437de8fe96a556b0cf492d36739442497f861e87d2a58be8cc320088e47",
       "reason": "Frozen source-original monthly 0629 binary runner evidence"
+    },
+    {
+      "path": "source_evidence/super_factor/c23_20261123/因子复现/冻结观测范围/daily_10y.npz",
+      "type": "archive",
+      "sha256": "c5e8038c3cf6460e6949d6ca4fab1c9be83449f84a9d4569a8c55fac7ec2c6fb",
+      "reason": "Frozen source-original c23 super factor observation mask daily_10y (delivery 2026.11.23.1)"
+    },
+    {
+      "path": "source_evidence/super_factor/c23_20261123/因子复现/冻结观测范围/daily_3y.npz",
+      "type": "archive",
+      "sha256": "86cd81f9f7e57c716dfbb5e4ffc4bb98e20f3492f28e84fcd563a6fa17f883ae",
+      "reason": "Frozen source-original c23 super factor observation mask daily_3y (delivery 2026.11.23.1)"
+    },
+    {
+      "path": "source_evidence/super_factor/c23_20261123/因子复现/冻结观测范围/daily_5y.npz",
+      "type": "archive",
+      "sha256": "b7a36a2473790308d893b348f3573b4a26aaa012e4d929b2557120b5edfa7bc3",
+      "reason": "Frozen source-original c23 super factor observation mask daily_5y (delivery 2026.11.23.1)"
+    },
+    {
+      "path": "source_evidence/super_factor/c23_20261123/因子复现/冻结观测范围/month_10y.npz",
+      "type": "archive",
+      "sha256": "3794a46ecf7ebed41c18440ffa607fd571314c64c5cf5393b733d9bf8cbd04e3",
+      "reason": "Frozen source-original c23 super factor observation mask month_10y (delivery 2026.11.23.1)"
+    },
+    {
+      "path": "source_evidence/super_factor/c23_20261123/因子复现/冻结观测范围/month_3y.npz",
+      "type": "archive",
+      "sha256": "07e2c2f8f3faf1c22263e1be45fee20c23257a5bb03cf295edcf4e8356ded241",
+      "reason": "Frozen source-original c23 super factor observation mask month_3y (delivery 2026.11.23.1)"
+    },
+    {
+      "path": "source_evidence/super_factor/c23_20261123/因子复现/冻结观测范围/month_5y.npz",
+      "type": "archive",
+      "sha256": "90d4fc7e19659c0eeb89243e2a490500b3ca1eb051d18d4293c7ad59580ed5e8",
+      "reason": "Frozen source-original c23 super factor observation mask month_5y (delivery 2026.11.23.1)"
+    },
+    {
+      "path": "source_evidence/super_factor/c23_20261123/因子复现/冻结观测范围/week_10y.npz",
+      "type": "archive",
+      "sha256": "5b64d9605631bcbb95f83d0e6667a62d799e814580be457ec33bc554c2f03845",
+      "reason": "Frozen source-original c23 super factor observation mask week_10y (delivery 2026.11.23.1)"
+    },
+    {
+      "path": "source_evidence/super_factor/c23_20261123/因子复现/冻结观测范围/week_3y.npz",
+      "type": "archive",
+      "sha256": "e2f908fe4608a73827f89213fbec5ffa73b953730428ce276b8705998e65d879",
+      "reason": "Frozen source-original c23 super factor observation mask week_3y (delivery 2026.11.23.1)"
+    },
+    {
+      "path": "source_evidence/super_factor/c23_20261123/因子复现/冻结观测范围/week_5y.npz",
+      "type": "archive",
+      "sha256": "01829a045ff36c09f33b50d4b72b2d7d0ef072631ac3db9d6b8228642632d409",
+      "reason": "Frozen source-original c23 super factor observation mask week_5y (delivery 2026.11.23.1)"
+    },
+    {
+      "path": "source_evidence/super_factor/xgboost-3.1.3.tar.gz",
+      "type": "archive",
+      "sha256": "0aeaa59d7ba09221a6fa75f70406751cfafdf3f149d0a91b197a1360404a28f3",
+      "reason": "Official PyPI xgboost 3.1.3 sdist for the deterministic super factor XGBoost build"
     }
   ]
 }

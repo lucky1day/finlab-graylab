@@ -1,0 +1,12 @@
+[Unit]
+Description=Bond Factor Lab super factor schemes timer
+
+[Timer]
+OnCalendar=*-*-* 09:10:00 Asia/Shanghai
+OnCalendar=*-*-* 18:40:00 Asia/Shanghai
+Persistent=false
+RandomizedDelaySec=0
+Unit=bond-factor-lab-super-factor.service
+
+[Install]
+WantedBy=timers.target

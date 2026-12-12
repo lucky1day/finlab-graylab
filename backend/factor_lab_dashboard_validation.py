@@ -78,7 +78,11 @@ DETAIL_TOP_LEVEL_FIELDS = {
     "rows",
 }
 
+# 方案类别：因子实验室（t_scheme_registry）与超级因子（t_super_factor_registry）。
+DASHBOARD_LABS = frozenset({"factor_lab", "super_factor"})
+
 SCHEME_FIELDS = {
+    "lab",
     "is_production",
     "scheme_id",
     "base_scheme_id",
@@ -225,6 +229,15 @@ def validate_dashboard_payload(payload: Mapping[str, Any]) -> None:
         _required_owner(
             scheme.get("owner"), field=f"scheme[{scheme_index}] owner"
         )
+        lab = scheme.get("lab")
+        if lab not in DASHBOARD_LABS:
+            raise DashboardDataError(
+                f"dashboard scheme[{scheme_index}] lab is invalid: {lab!r}"
+            )
+        if lab != "factor_lab" and scheme.get("is_production") is not False:
+            raise DashboardDataError(
+                f"dashboard scheme[{scheme_index}] production marker is factor_lab only"
+            )
         description = scheme.get("description")
         if not isinstance(description, str):
             raise DashboardDataError(

@@ -270,6 +270,33 @@ run/prediction/backtest/Actual，不激活或补发信号，但会写状态文�
 缺状态、损坏、版本/环境不符或算法拒绝复用均明确失败，不自动 fallback、重建或重试。发布后目录 fsync 失败可能已留下
 完整新状态：报告失败，按相同 Request 受控重试，不覆盖回旧状态。文件锁不替代 Writer 操作授权。
 
+### 5.2 状态身份兼容、检查点与缺口恢复
+
+已发布的预测只增不改，状态的职责只是「从当前往后接着算对」；冷启动重建是在重算已有事实，成本高（ECS 独占 CPU 下 5Y 约 1 小时、10Y 约 2–3 小时，多个并行会互相拖慢到超时），只应在算法、环境或输入血统真的变化时使用。
+
+- **身份兼容登记**：身份里只有 Metadata 哈希口径变化、其余字段（脚本、环境、manifest、版本）逐字相同时，不重建。
+  `scheduler/blackbox_v2_runner.py` 中显式登记「语义等价的旧口径」（当前一条：c2daebf 之前无 `input_profile`，
+  且 `input_profile` 取默认值）：读取时接受，发布时写回当前口径，随每日增量自动升级。
+  以后改变口径，只能新增一条可证明等价的登记并配测试，不得放宽脚本、环境、manifest 或输入血统的校验，
+  也不得手工改写状态文件身份。新增带默认值的 Metadata 字段不进入哈希（见 `_STATE_IDENTITY_METADATA_FIELDS`）。
+- **检查点**：每次发布持久状态（自然增量与显式重建）后，同一信封原样另存为
+  `blackbox-state/<scheme_id>/checkpoints/<version>.<cutoff>.state`；最近 30 份全留，更早的每个 ISO 周留最新一份，最多 26 周。
+  写检查点失败只记日志，不影响已发布的状态。
+- **缺口恢复**：若干日预测缺失而状态仍有效或有检查点时，先把检查点放进隔离目录再补跑，补缺走增量（每日约 40 秒）而非冷启动：
+
+```bash
+python -B -m harness stage-blackbox-checkpoint \
+  --scheme-id {scheme_id} --expected-scheme-version <exact-version> \
+  --before-feature-date YYYY-MM-DD --backfill-root <absolute-isolated-dir> --approved-by <operator>
+BFL_BACKFILL_STATE_ROOT=<absolute-isolated-dir> python -B -m harness signal-gap-fill \
+  --predict-date YYYY-MM-DD --scheme-id {scheme_id}   # 按日期顺序逐日
+```
+
+  `--before-feature-date` 取首个缺口日的 feature_date；入口复制 cutoff 严格更早的最新检查点，目标已有状态时拒绝覆盖，
+  不放宽任何身份校验；补跑的增量路径照常按身份、输入 schema 与 source prefix 验证，失败则按 5.1 受控重建。
+- **重活的并发与时间窗**：冷启动重建与冷启动补跑一次只跑一个（同机多个重活会互相拖慢，4 核 ECS 上曾因此超过 14400 秒上限）；
+  避开 07:03 自然任务前后（建议 03:00–08:30 不启动新的重活），否则 7Y 无状态方案 300 秒、有状态增量 120 秒的限制会超时。
+
 ## 6. 区间补跑
 
 区间入口只支持 exact active Blackbox 的以下组合（[`plan_signal_gap_target_range`](../../harness/signal_gap_plan.py)）：

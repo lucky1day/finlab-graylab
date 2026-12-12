@@ -141,6 +141,7 @@
     endDate: "",
     dateRangePinned: false,
     dataSource: "all",
+    lab: "all",
     chartMetrics: {
       overall: true,
       upPrecision: true,
@@ -485,6 +486,7 @@
     "down_true_positive"
   ];
   var DASHBOARD_SCHEME_FIELDS = [
+    "lab",
     "scheme_id",
     "base_scheme_id",
     "name",
@@ -570,6 +572,19 @@
       throw dashboardDataError(context + " must be an integer >= " + minimum);
     }
     return value;
+  }
+
+  var DASHBOARD_LAB_LABELS = { factor_lab: "因子实验室", super_factor: "超级因子" };
+
+  function requireDashboardLab(value, context) {
+    if (!Object.prototype.hasOwnProperty.call(DASHBOARD_LAB_LABELS, value)) {
+      throw dashboardDataError(context + " must be a known lab");
+    }
+    return value;
+  }
+
+  function schemeMatchesLabFilter(scheme) {
+    return factorLabState.lab === "all" || scheme.lab === factorLabState.lab;
   }
 
   function requireDashboardOwner(value, context) {
@@ -873,6 +888,7 @@
         schemeId: schemeId,
         name: requireDashboardString(scheme.name, context + ".name", false),
         owner: requireDashboardOwner(scheme.owner, context + ".owner"),
+        lab: requireDashboardLab(scheme.lab, context + ".lab"),
         isProduction: scheme.is_production,
         description: scheme.description,
         taskType: taskType,
@@ -993,6 +1009,7 @@
         column: column.id,
         name: scheme.name,
         owner: scheme.owner,
+        lab: scheme.lab,
         isProduction: scheme.isProduction,
         description: scheme.description,
         status: scheme.status,
@@ -1493,7 +1510,7 @@
 
   function getSchemesForTask(taskKey) {
     var schemes = factorTaskSchemes[taskKey] || [];
-    return schemes.slice();
+    return schemes.filter(schemeMatchesLabFilter);
   }
 
   function getSelectedTaskSchemes() {
@@ -1503,7 +1520,7 @@
   function getSelectedScheme() {
     var allSchemes = factorTaskSchemes[factorLabState.selectedTaskKey] || [];
     return allSchemes.filter(function (scheme) {
-      return scheme.id === factorLabState.selectedSchemeId;
+      return scheme.id === factorLabState.selectedSchemeId && schemeMatchesLabFilter(scheme);
     })[0] || null;
   }
 
@@ -1719,6 +1736,7 @@
       '<td class="' + getMetricClass(metric.upPrecision) + '">' + formatPercent(metric.upPrecision) + '</td>' +
       '<td class="' + getMetricClass(metric.downPrecision) + '">' + formatPercent(metric.downPrecision) + '</td>' +
       '<td class="mono">' + escapeHtml(deploymentDate) + '</td>' +
+      '<td>' + escapeHtml(DASHBOARD_LAB_LABELS[requireDashboardLab(scheme.lab, "ranking scheme lab")]) + '</td>' +
       '<td>' + escapeHtml(requireDashboardOwner(scheme.owner, "ranking scheme owner")) + '</td>' +
       '<td class="factor-remark-cell">' + remarkControl + '</td>' +
       '</tr>';
@@ -1806,7 +1824,7 @@
     if (title) title.textContent = task.label + " 候选方案排行";
 
     if (!schemes.length) {
-      body.innerHTML = '<tr><td colspan="9" class="factor-empty-cell">该任务格子下暂无方案</td></tr>';
+      body.innerHTML = '<tr><td colspan="10" class="factor-empty-cell">该任务格子下暂无方案</td></tr>';
       return;
     }
 
@@ -1922,6 +1940,8 @@
     });
     var srcSelect = document.getElementById("factorDataSource");
     if (srcSelect) srcSelect.value = factorFilterSelection().source;
+    var labSelect = document.getElementById("factorLabFilter");
+    if (labSelect) labSelect.value = factorLabState.lab;
     renderFactorDateInputs();
   }
 
@@ -2543,6 +2563,15 @@
       requestFactorSelection(dataSourceSelect ? dataSourceSelect.value : factorLabState.dataSource, {
         start_date: startInput.value, end_date: endInput.value
       });
+    });
+    var labSelect = document.getElementById("factorLabFilter");
+    if (labSelect) labSelect.addEventListener("change", function () {
+      // 实验室筛选只决定列出哪些方案，不改变服务端统计口径，因此不重新请求。
+      factorLabState.lab = Object.prototype.hasOwnProperty.call(DASHBOARD_LAB_LABELS, labSelect.value)
+        ? labSelect.value
+        : "all";
+      factorLabState.page = 1;
+      renderFactorLab();
     });
     if (dataSourceSelect) dataSourceSelect.addEventListener("change", function () {
       requestFactorSelection(dataSourceSelect.value || "all", null);

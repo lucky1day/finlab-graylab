@@ -1,0 +1,70 @@
+"""Frozen research formula. Supply prepared causal features with full warmup history."""
+from pathlib import Path
+import sys
+
+for parent in Path(__file__).resolve().parents:
+    engine = parent / "bond-strategy"
+    if (engine / "runner" / "formula_runtime.py").is_file():
+        sys.path.insert(0, str(engine))
+        break
+
+from runner.formula_runtime import calculate as _calculate, signal as _signal
+
+SOURCE = {'candidate_id': '6d31b47f40069f36973711ed2aaa694090f8fe6272f3cc98418e70cc401e0192',
+ 'direction': 1,
+ 'factor_statistics_contract': 'rank-ic-inference-v1',
+ 'field_metadata': {},
+ 'frequency': 'monthly',
+ 'max_raw_dependencies': 5,
+ 'method': 'GP',
+ 'period_contract': 'unified-predictive-v8',
+ 'periodic_search_contract': 'periodic-validation-v1',
+ 'periods': {'monitor_end': 'latest',
+             'monitor_start': '2026-01-01',
+             'oos_end': '2025-12-31',
+             'oos_start': '2025-01-01',
+             'test_end': 'latest',
+             'test_start': '2018-01-01',
+             'train_end': '2022-12-31',
+             'train_start': '2018-01-01',
+             'validation_end': '2024-12-31',
+             'validation_start': '2023-01-01'},
+ 'postprocess': 'identity',
+ 'schema_version': 1,
+ 'signal_policy': None,
+ 'signal_rule': None,
+ 'signal_specs': {'comparison_orientation': 1,
+                  'direction_fit_period': 'train',
+                  'down_quantile': 0.3,
+                  'history_clock': 'monthly_decision',
+                  'history_window': 12,
+                  'method': 'self_quantile',
+                  'min_history': 6,
+                  'orientation': 1,
+                  'reference_expression': None,
+                  'reference_unit': None,
+                  'signal_unit': None,
+                  'tie_policy': 'neutral',
+                  'up_quantile': 0.7,
+                  'warmup_policy': 'unavailable'},
+ 'specification': {'down_quantile': 0.0,
+                   'mode': 'rolling_alpha',
+                   'mode_window': 3,
+                   'threshold_mode': 'fixed_zero',
+                   'up_quantile': 0.0,
+                   'x': 'CURVE__slope_10y_3y',
+                   'x_transform': 'identity',
+                   'x_window': 1,
+                   'y': '90000007',
+                   'y_transform': 'identity',
+                   'y_window': 1,
+                   'z': None},
+ 'target_columns': {'10y': 'TB0YWI0C', '3y': 'TB3YWI0C', '5y': 'TB5YWI0C'},
+ 'target_horizon': 5,
+ 'target_tenor': '10y'}
+
+def calculate(data):
+    return _calculate(SOURCE, data)
+
+def signal(data):
+    return _signal(SOURCE, data)

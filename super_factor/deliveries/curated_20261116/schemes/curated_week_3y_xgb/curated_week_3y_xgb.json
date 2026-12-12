@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "scheme_id": "curated_week_3y_xgb",
+  "name": "精选因子 XGBoost",
+  "owner": "国债因子研究",
+  "description": "使用固定的25个原始精选因子及训练窗内中位数填充、标准化。每月按历史验证重选参数并训练，最大回看日2年、周3年、月4年；将原债券价格代理方向转换为收益率方向。",
+  "algorithm_version": "20261113.bb.20261116.3",
+  "target_tenor": "3Y",
+  "task_type": "weekly_point",
+  "horizon": 1,
+  "target_rule": "target_week_end_yield_vs_feature_week_end_yield"
+}

@@ -1,0 +1,347 @@
+{
+  "94a74c35ad7c9a19": {
+    "targets": {
+      "3y": "TB3YWI0C",
+      "5y": "TB5YWI0C",
+      "10y": "TB0YWI0C"
+    },
+    "target_kind": "yield",
+    "target_tenor": "10y",
+    "target_horizon": 5,
+    "data": {
+      "daily_file": "daily_output.csv",
+      "daily_feature_allowlist": [
+        "TB1YWI0C",
+        "TB3YWI0C",
+        "TB5YWI0C",
+        "TB7YWI0C",
+        "TB0YWI0C",
+        "TB5YWI0V",
+        "90000007",
+        "DR007IB0",
+        "DR007IBC",
+        "DR007IBH",
+        "DR007IBL"
+      ],
+      "weekly_file": "weekly_output.csv",
+      "weekly_date_map_file": "weekly_calendar.csv",
+      "monthly_file": "monthly_output.csv",
+      "weekly_release_lag_bdays": 0,
+      "monthly_shift_periods": 0,
+      "monthly_release_lag_bdays": 0,
+      "foreign_feature_patterns": [
+        "^D(1Y|5Y|10Y)",
+        "^J(1Y|5Y|10Y)",
+        "^JE(1Y|5Y|10Y)",
+        "^K(1Y|5Y|10Y)"
+      ],
+      "foreign_market_lag_bdays": 1,
+      "use_weekly": false,
+      "use_monthly": false,
+      "weekly_last_trading_close": true,
+      "require_known_fields": true
+    }
+  },
+  "30aa991cb2673e67": {
+    "targets": {
+      "3y": "TB3YWI0C",
+      "5y": "TB5YWI0C",
+      "10y": "TB0YWI0C"
+    },
+    "target_kind": "yield",
+    "target_tenor": "3y",
+    "target_horizon": 5,
+    "data": {
+      "daily_file": "daily_output.csv",
+      "daily_feature_allowlist": [
+        "TB1YWI0C",
+        "TB3YWI0C",
+        "TB5YWI0C",
+        "TB7YWI0C",
+        "TB0YWI0C",
+        "TB5YWI0V",
+        "90000007",
+        "DR007IB0",
+        "DR007IBC",
+        "DR007IBH",
+        "DR007IBL"
+      ],
+      "weekly_file": "weekly_output.csv",
+      "weekly_date_map_file": "weekly_calendar.csv",
+      "monthly_file": "monthly_output.csv",
+      "weekly_release_lag_bdays": 0,
+      "monthly_shift_periods": 0,
+      "monthly_release_lag_bdays": 0,
+      "foreign_feature_patterns": [
+        "^D(1Y|5Y|10Y)",
+        "^J(1Y|5Y|10Y)",
+        "^JE(1Y|5Y|10Y)",
+        "^K(1Y|5Y|10Y)"
+      ],
+      "foreign_market_lag_bdays": 1,
+      "use_weekly": false,
+      "use_monthly": false,
+      "weekly_last_trading_close": true,
+      "require_known_fields": true
+    }
+  },
+  "524af611ff2583fc": {
+    "targets": {
+      "3y": "TB3YWI0C",
+      "5y": "TB5YWI0C",
+      "10y": "TB0YWI0C"
+    },
+    "target_kind": "yield",
+    "target_tenor": "5y",
+    "target_horizon": 5,
+    "data": {
+      "daily_file": "daily_output.csv",
+      "daily_feature_allowlist": [
+        "TB1YWI0C",
+        "TB3YWI0C",
+        "TB5YWI0C",
+        "TB7YWI0C",
+        "TB0YWI0C",
+        "TB5YWI0V",
+        "90000007",
+        "DR007IB0",
+        "DR007IBC",
+        "DR007IBH",
+        "DR007IBL"
+      ],
+      "weekly_file": "weekly_output.csv",
+      "weekly_date_map_file": "weekly_calendar.csv",
+      "monthly_file": "monthly_output.csv",
+      "weekly_release_lag_bdays": 0,
+      "monthly_shift_periods": 0,
+      "monthly_release_lag_bdays": 0,
+      "foreign_feature_patterns": [
+        "^D(1Y|5Y|10Y)",
+        "^J(1Y|5Y|10Y)",
+        "^JE(1Y|5Y|10Y)",
+        "^K(1Y|5Y|10Y)"
+      ],
+      "foreign_market_lag_bdays": 1,
+      "use_weekly": false,
+      "use_monthly": false,
+      "weekly_last_trading_close": true,
+      "require_known_fields": true
+    }
+  },
+  "890277c22d896553": {
+    "targets": {
+      "3y": "TB3YWI0C",
+      "5y": "TB5YWI0C",
+      "10y": "TB0YWI0C"
+    },
+    "target_kind": "yield",
+    "target_frequency": "monthly",
+    "target_definition": "monthly_mid_close_change",
+    "period_contract": "unified-predictive-v8",
+    "calendar_availability_policy": "causal_close_v1",
+    "calendar_kind": "quote_derived",
+    "frequency_features": {
+      "enabled": false,
+      "operators": [
+        "level_first",
+        "level_last",
+        "level_mean",
+        "level_median",
+        "level_std",
+        "level_q10",
+        "level_q25",
+        "level_q75",
+        "level_q90",
+        "level_min",
+        "level_max",
+        "level_range",
+        "level_iqr",
+        "level_mad",
+        "level_skew",
+        "level_kurtosis",
+        "level_slope",
+        "level_trend_r2",
+        "level_recency_mean",
+        "level_autocorr1",
+        "level_max_abs_dev",
+        "level_extreme_age",
+        "level_mean_reversion",
+        "level_efficiency",
+        "change_first",
+        "change_last",
+        "change_mean",
+        "change_median",
+        "change_std",
+        "change_min",
+        "change_max",
+        "change_range",
+        "change_iqr",
+        "change_mad",
+        "change_skew",
+        "change_kurtosis",
+        "change_slope",
+        "change_trend_r2",
+        "change_recency_mean",
+        "change_autocorr1",
+        "change_max_abs_dev",
+        "change_mean_reversion",
+        "change_efficiency",
+        "change_cumulative",
+        "change_total_absolute",
+        "change_up_share",
+        "change_downside_vol",
+        "change_sign_switch",
+        "change_longest_run",
+        "level_range_position"
+      ],
+      "source_frequencies": [
+        "daily",
+        "weekly"
+      ],
+      "weekly_source_operators": [
+        "level_last"
+      ],
+      "max_columns": 4000
+    },
+    "periods": {
+      "monitor_start": "2026-01-01"
+    },
+    "data": {
+      "daily_file": "daily_output.csv",
+      "daily_feature_allowlist": [
+        "TB1YWI0C",
+        "TB3YWI0C",
+        "TB5YWI0C",
+        "TB7YWI0C",
+        "TB0YWI0C",
+        "TB5YWI0V",
+        "90000007",
+        "DR007IB0",
+        "DR007IBC",
+        "DR007IBH",
+        "DR007IBL"
+      ],
+      "weekly_file": "weekly_output.csv",
+      "weekly_date_map_file": "weekly_calendar.csv",
+      "monthly_file": "monthly_output.csv",
+      "weekly_release_lag_bdays": 0,
+      "monthly_shift_periods": 0,
+      "monthly_release_lag_bdays": 0,
+      "foreign_feature_patterns": [
+        "^D(1Y|5Y|10Y)",
+        "^J(1Y|5Y|10Y)",
+        "^JE(1Y|5Y|10Y)",
+        "^K(1Y|5Y|10Y)"
+      ],
+      "foreign_market_lag_bdays": 1,
+      "use_weekly": false,
+      "use_monthly": false
+    }
+  },
+  "9869fdbcf04f47a9": {
+    "targets": {
+      "3y": "TB3YWI0C",
+      "5y": "TB5YWI0C",
+      "10y": "TB0YWI0C"
+    },
+    "target_kind": "yield",
+    "target_frequency": "weekly",
+    "target_definition": "weekly_close_change",
+    "period_contract": "unified-predictive-v8",
+    "calendar_availability_policy": "causal_close_v1",
+    "calendar_kind": "quote_derived",
+    "frequency_features": {
+      "enabled": false,
+      "operators": [
+        "level_first",
+        "level_last",
+        "level_mean",
+        "level_median",
+        "level_std",
+        "level_q10",
+        "level_q25",
+        "level_q75",
+        "level_q90",
+        "level_min",
+        "level_max",
+        "level_range",
+        "level_iqr",
+        "level_mad",
+        "level_skew",
+        "level_kurtosis",
+        "level_slope",
+        "level_trend_r2",
+        "level_recency_mean",
+        "level_autocorr1",
+        "level_max_abs_dev",
+        "level_extreme_age",
+        "level_mean_reversion",
+        "level_efficiency",
+        "change_first",
+        "change_last",
+        "change_mean",
+        "change_median",
+        "change_std",
+        "change_min",
+        "change_max",
+        "change_range",
+        "change_iqr",
+        "change_mad",
+        "change_skew",
+        "change_kurtosis",
+        "change_slope",
+        "change_trend_r2",
+        "change_recency_mean",
+        "change_autocorr1",
+        "change_max_abs_dev",
+        "change_mean_reversion",
+        "change_efficiency",
+        "change_cumulative",
+        "change_total_absolute",
+        "change_up_share",
+        "change_downside_vol",
+        "change_sign_switch",
+        "change_longest_run",
+        "level_range_position"
+      ],
+      "source_frequencies": [
+        "daily"
+      ],
+      "max_columns": 4000
+    },
+    "periods": {
+      "monitor_start": "2026-01-01"
+    },
+    "data": {
+      "daily_file": "daily_output.csv",
+      "daily_feature_allowlist": [
+        "TB1YWI0C",
+        "TB3YWI0C",
+        "TB5YWI0C",
+        "TB7YWI0C",
+        "TB0YWI0C",
+        "TB5YWI0V",
+        "90000007",
+        "DR007IB0",
+        "DR007IBC",
+        "DR007IBH",
+        "DR007IBL"
+      ],
+      "weekly_file": "weekly_output.csv",
+      "weekly_date_map_file": "weekly_calendar.csv",
+      "monthly_file": "monthly_output.csv",
+      "weekly_release_lag_bdays": 0,
+      "monthly_shift_periods": 0,
+      "monthly_release_lag_bdays": 0,
+      "foreign_feature_patterns": [
+        "^D(1Y|5Y|10Y)",
+        "^J(1Y|5Y|10Y)",
+        "^JE(1Y|5Y|10Y)",
+        "^K(1Y|5Y|10Y)"
+      ],
+      "foreign_market_lag_bdays": 1,
+      "use_weekly": false,
+      "use_monthly": false
+    }
+  }
+}

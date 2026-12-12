@@ -6,6 +6,7 @@ import os
 import stat
 import time
 from collections import OrderedDict, defaultdict
+from itertools import chain
 from copy import deepcopy
 from contextlib import contextmanager
 from datetime import date, datetime
@@ -20,6 +21,9 @@ from sqlalchemy.engine import Connection, Engine
 
 from backend.db import current_http_request_context
 from backend.factor_lab_dashboard_queries import (
+    DASHBOARD_TABLE_GROUPS,
+    FACTOR_LAB_TABLES,
+    DashboardTables,
     SummaryPredictionReadStats,
     iter_summary_product_predictions,
     read_active_registry,
@@ -327,24 +331,34 @@ def _build_summary(
             connection,
             production_candidates,
         )
-        registry_rows = read_active_registry(
-            connection,
-            registry_scheme_id=None,
-        )
+        registry_rows_by_lab = {
+            tables.lab: read_active_registry(
+                connection,
+                registry_scheme_id=None,
+                tables=tables,
+            )
+            for tables in DASHBOARD_TABLE_GROUPS
+        }
+        registry_rows = [
+            row for rows in registry_rows_by_lab.values() for row in rows
+        ]
+        _require_unique_registry_scheme_ids(registry_rows)
         require_unambiguous_registry_scopes(registry_rows)
+        factor_lab_registry_rows = registry_rows_by_lab[FACTOR_LAB_TABLES.lab]
         target_rows = read_active_targets(connection)
         actual_rows = read_live_actuals(
             connection,
             registry_rows,
             target_date_range=None,
         )
+        # 只有因子实验室方案有回测运行记录；超级因子方案不做回测身份映射。
         backtest_run_rows = read_selected_backtest_runs(
             connection,
-            registry_rows,
+            factor_lab_registry_rows,
         )
         selected_backtest_runs = map_selected_backtest_runs(
             backtest_run_rows,
-            registry_rows,
+            factor_lab_registry_rows,
         )
         request_context = current_http_request_context()
         if request_context is not None:
@@ -401,15 +415,22 @@ def _build_summary(
             }
 
         history_prediction_rows_excluded = 0
-        prediction_rows = iter_summary_product_predictions(
-            connection,
-            registry_rows,
-            stats=prediction_read_stats,
-        )
-        canonical_predictions = iter_grouped_live_prediction_rows(
-            prediction_rows,
-            display_until=display_until,
-            task_type_by_scheme=registry_task_type_index(registry_rows),
+        # 每类方案各自按业务键有序流式读取并选择 canonical 事实，再顺序衔接；
+        # 惰性生成保证前一类的流读完关闭后才开始下一类查询。
+        canonical_predictions = chain.from_iterable(
+            iter_grouped_live_prediction_rows(
+                iter_summary_product_predictions(
+                    connection,
+                    registry_rows_by_lab[tables.lab],
+                    stats=prediction_read_stats,
+                    tables=tables,
+                ),
+                display_until=display_until,
+                task_type_by_scheme=registry_task_type_index(
+                    registry_rows_by_lab[tables.lab]
+                ),
+            )
+            for tables in DASHBOARD_TABLE_GROUPS
         )
         for prediction in canonical_predictions:
             feature_date = _iso_date(
@@ -599,12 +620,10 @@ def _build_detail(
     display_until = captured.date().isoformat()
     db_read_started_at = time.perf_counter()
     with dashboard_read_connection(engine) as connection:
-        registry_rows = read_active_registry(
-            connection,
-            registry_scheme_id=registry_scheme_id,
-        )
-        if not registry_rows:
+        located = _locate_registry_scheme(connection, registry_scheme_id)
+        if located is None:
             return None
+        tables, registry_rows = located
         scheme = _registry_dto(registry_rows[0])
         require_unambiguous_registry_scopes(registry_rows)
         display_date_range = _detail_feature_date_range(
@@ -619,6 +638,7 @@ def _build_detail(
                 connection,
                 registry_rows,
                 feature_date_range=feature_date_range,
+                tables=tables,
             )
             if feature_date_range is not None
             else []
@@ -728,6 +748,43 @@ def _build_detail(
         },
     )
     return payload
+
+
+def _require_unique_registry_scheme_ids(
+    registry_rows: list[Mapping[str, Any]],
+) -> None:
+    """合并后的各类方案 scheme_id 必须全局唯一，否则明细无法定位到唯一一类。"""
+    seen: set[str] = set()
+    for row in registry_rows:
+        scheme_id = str(row["scheme_id"])
+        if scheme_id in seen:
+            raise DashboardDataError(
+                f"active registry scheme_id is duplicated across labs: {scheme_id}"
+            )
+        seen.add(scheme_id)
+
+
+def _locate_registry_scheme(
+    connection: Connection,
+    registry_scheme_id: str,
+) -> tuple[DashboardTables, list[Mapping[str, Any]]] | None:
+    """按固定顺序在各类方案中定位唯一的 active composite scheme。"""
+    located: tuple[DashboardTables, list[Mapping[str, Any]]] | None = None
+    for tables in DASHBOARD_TABLE_GROUPS:
+        rows = read_active_registry(
+            connection,
+            registry_scheme_id=registry_scheme_id,
+            tables=tables,
+        )
+        if not rows:
+            continue
+        if located is not None:
+            raise DashboardDataError(
+                "active registry scheme_id is duplicated across labs: "
+                f"{registry_scheme_id}"
+            )
+        located = (tables, rows)
+    return located
 
 
 def dashboard_build_diagnostics(snapshot_id: str) -> dict[str, Any] | None:
