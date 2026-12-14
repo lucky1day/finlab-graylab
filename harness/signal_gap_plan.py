@@ -796,10 +796,7 @@ def _target_range_cases(
         current = start
         while current <= stop:
             predict_date = current.isoformat()
-            if current.weekday() == 5 and is_weekly_signal_date(
-                calendar,
-                predict_date,
-            ):
+            if is_weekly_signal_date(calendar, predict_date):
                 weekly_dates.append(predict_date)
             current += timedelta(days=1)
         predict_dates = tuple(weekly_dates)

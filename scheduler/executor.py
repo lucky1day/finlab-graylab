@@ -69,6 +69,7 @@ from shared.prediction_context import (
     build_daily_live_context,
     build_monthly_live_context,
     build_weekly_live_context,
+    data_refresh_date_for,
 )
 from shared.platform_dates import DEFAULT_FACTOR_INPUT_MODE
 from shared.runtime_paths import resolve_runtime_state_path
@@ -433,13 +434,13 @@ def run_blackbox_scheme_subprocess(
     if rebuild_state and not getattr(cfg, "incremental_state", False):
         raise ValueError("state rebuild requires an incremental scheme and fresh trusted input")
     deliveries = blackbox_deliveries(cfg)
+    metadata = deliveries[0].metadata
     snapshot = get_ready_blackbox_snapshot(
-        snapshot_date=predict_date,
+        snapshot_date=data_refresh_date_for(metadata.task_type, predict_date),
         require_fresh=True,
         factor_input_mode=getattr(cfg, "factor_input_mode", None) or DEFAULT_FACTOR_INPUT_MODE,
     )
 
-    metadata = deliveries[0].metadata
     calendar = get_calendar(engine)
     if metadata.task_type in PERIOD_AVERAGE_TASK_TYPES:
         feature_date = resolve_live_context(

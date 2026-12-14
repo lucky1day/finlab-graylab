@@ -46,7 +46,7 @@ from scheduler.repository import (
 )
 from scheduler.v2_daily_gate import V2DailyGateBlocked, require_v2_daily_ready
 from shared.calendar_service import get_calendar
-from shared.prediction_context import is_weekly_signal_date
+from shared.prediction_context import data_refresh_date_for, is_weekly_signal_date
 from shared.prediction_context import build_monthly_live_context
 from shared.period_average_buckets import period_anchor_dates
 from shared.task_specs import PERIOD_AVERAGE_TASK_TYPES, PREDICTION_CADENCES
@@ -894,7 +894,8 @@ def _execute_data_bridge_wave(
         return
     gate_code = _wait_for_v2_daily_ready(
         data_bridge_config,
-        run_date=predict_date,
+        # monthly cadence 只含月中收任务；其余 cadence 的 refresh_date 就是 predict_date。
+        run_date=data_refresh_date_for(cadence, predict_date),
         expected_daily_date=expected_daily_date,
     )
     if gate_code == SCHEDULED_PREFLIGHT_FAILURE_DATA_BRIDGE_READY_TIMEOUT:

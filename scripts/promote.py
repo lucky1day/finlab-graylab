@@ -43,7 +43,7 @@ HOSTS = {
         "python": "/opt/miniconda3/envs/bond_factor_lab_service/bin/python", "port": 8100,
         "restart": "systemctl restart bond-factor-lab-backend.service",
         "backend_cwd": "ls -l /proc/$(systemctl show -p MainPID --value bond-factor-lab-backend.service)/cwd | awk '{print $NF}'",
-        "last_runs": "for u in data-bridge prediction-daily prediction-weekly prediction-monthly actuals super-factor; do "
+        "last_runs": "for u in data-bridge prediction-daily prediction-weekly prediction-mid-month prediction-monthly actuals super-factor; do "
                      "echo $u $(systemctl show bond-factor-lab-$u.service -p Result,ExecMainStartTimestamp | tr '\\n' ' '); done",
     },
     "mac3": {
@@ -54,13 +54,14 @@ HOSTS = {
         "python": "/Users/macstudio0/miniconda3/envs/bond_factor_lab_service/bin/python", "port": 8101,
         "restart": "launchctl kickstart -k gui/501/com.bond-factor-lab.cutover-candidate.backend",
         "backend_cwd": "lsof -p $(lsof -nP -iTCP:8101 -sTCP:LISTEN -t | head -1) 2>/dev/null | awk '$4==\"cwd\"{print $9}'",
-        "last_runs": "for j in data-bridge-refresh daily-predictions weekly-predictions monthly-predictions actuals super-factor; do "
+        "last_runs": "for j in data-bridge-refresh daily-predictions weekly-predictions mid-month-predictions monthly-predictions actuals super-factor; do "
                      "echo $j $(launchctl list com.bond-factor-lab.$j | grep LastExitStatus); done",
     },
 }
-# (小时, 分钟, 星期集合 Mon=0；None 为每天)：data-bridge、日/周/月预测、actuals、超级因子，两端相同
-TRIGGERS = [(6, 30, None), (7, 3, {0, 1, 2, 3, 4}), (8, 30, None), (9, 10, None), (11, 30, {5}), (18, 0, None),
-            (18, 40, None), (19, 0, None), (23, 45, None)]
+# (小时, 分钟, 星期集合 Mon=0；None 为每天)：data-bridge、日/周/月预测、actuals、超级因子，两端相同。
+# 周收（周日）与月中收（16 日）23:15、超级因子 23:40 按每天保护，宽一点但无需按日期判断。
+TRIGGERS = [(6, 30, None), (7, 3, {0, 1, 2, 3, 4}), (8, 30, None), (9, 10, None), (18, 0, None),
+            (18, 40, None), (19, 0, None), (23, 15, None), (23, 40, None), (23, 45, None)]
 GUARD_BEFORE, GUARD_AFTER = timedelta(minutes=10), timedelta(minutes=60)
 
 

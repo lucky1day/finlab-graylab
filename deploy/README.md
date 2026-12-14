@@ -28,10 +28,11 @@ DataBridge 配置、数据库连接和算法子进程之前失败。
 |---|---|---|---|
 | DataBridge | `data-bridge-refresh` / `data-bridge` | 每日 06:30 | `scripts/refresh_data_bridge_current.py --publish` |
 | 日频预测 | `daily-predictions` / `prediction-daily` | 工作日 07:03 | 对应宿主 prediction runner，`--cadence daily` |
-| 周频预测 | `weekly-predictions` / `prediction-weekly` | 周六 11:30 | 对应宿主 prediction runner，`--cadence weekly` |
-| 月频/周期均值 | `monthly-predictions` / `prediction-monthly` | 每日 18:00 到期判断 | `scripts/run_close_predictions.py --control-plane <launchd或systemd> --refresh-start 18:00 --refresh-deadline 18:55` |
+| 周收预测 | `weekly-predictions` / `prediction-weekly` | 周日 23:15（与生产对齐） | `scripts/run_aligned_period_predictions.py --control-plane <launchd或systemd> --cadence weekly --refresh-start 23:15 --refresh-deadline 23:55` |
+| 月中收预测 | `mid-month-predictions` / `prediction-mid-month` | 每月 16 日 23:15（与生产对齐，predict_date 记 15 日） | `scripts/run_aligned_period_predictions.py --control-plane <launchd或systemd> --cadence monthly --refresh-start 23:15 --refresh-deadline 23:55` |
+| 周期均值（及 2026-12 前的月中收） | `monthly-predictions` / `prediction-monthly` | 每日 18:00 到期判断 | `scripts/run_close_predictions.py --control-plane <launchd或systemd> --refresh-start 18:00 --refresh-deadline 18:55` |
 | Actuals | `actuals` / `actuals` | 每日 08:30、19:00、23:45 | `scheduler.actuals_runner` |
-| 超级因子方案 | `super-factor` / `super-factor` | 每日 09:10、18:40 | `python -m scheduler.super_factor_runner run`（语义见[超级因子方案合同](../docs/architecture/SUPER_FACTOR_LAB.md#6-调度语义)） |
+| 超级因子方案 | `super-factor` / `super-factor` | 每日 09:10、18:40；周日、16 日加 23:40 | `python -m scheduler.super_factor_runner run`（语义见[超级因子方案合同](../docs/architecture/SUPER_FACTOR_LAB.md#6-调度语义)） |
 | 超级因子两端比对（只读，仅 Mac3） | `super-factor-parity` / — | 每日 09:45、19:15 | `scripts/compare_super_factor_ends.py`，结果写 `runtime/logs/super_factor_parity.jsonl` |
 
 Mac3 label 前缀为 `com.bond-factor-lab.`，ECS 为 `bond-factor-lab-` 的 service/timer。

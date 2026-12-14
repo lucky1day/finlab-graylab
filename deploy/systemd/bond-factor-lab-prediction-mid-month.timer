@@ -1,0 +1,11 @@
+[Unit]
+Description=Bond Factor Lab mid-month prediction timer
+
+[Timer]
+OnCalendar=*-*-16 23:15:00 Asia/Shanghai
+Persistent=false
+RandomizedDelaySec=0
+Unit=bond-factor-lab-prediction-mid-month.service
+
+[Install]
+WantedBy=timers.target

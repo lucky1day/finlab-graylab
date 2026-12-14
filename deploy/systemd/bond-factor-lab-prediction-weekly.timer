@@ -2,7 +2,7 @@
 Description=Bond Factor Lab weekly prediction timer
 
 [Timer]
-OnCalendar=Sat *-*-* 11:30:00 Asia/Shanghai
+OnCalendar=Sun *-*-* 23:15:00 Asia/Shanghai
 Persistent=false
 RandomizedDelaySec=0
 Unit=bond-factor-lab-prediction-weekly.service

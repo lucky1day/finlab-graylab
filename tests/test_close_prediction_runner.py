@@ -376,3 +376,31 @@ def test_close_job_preserves_w4_native_config_lifecycle(status: str) -> None:
     ready.assert_not_called()
     refresh.assert_not_called()
     engine.dispose.assert_called_once()
+
+
+def test_close_job_leaves_production_aligned_mid_month_to_the_16th_job() -> None:
+    from scripts import run_close_predictions as runner
+
+    monthly = _config("m_aligned", "monthly", "monthly")
+    run_prediction = Mock(return_value=_summary("monthly"))
+    with (
+        patch.dict(os.environ, {"BFL_DEPLOYMENT_TARGET": "mac3-production"}),
+        patch.object(runner, "discover_schemes", return_value=[monthly]),
+        patch.object(runner, "create_engine_from_env", return_value=_lifecycle_engine(monthly)),
+        patch.object(
+            runner, "get_calendar", return_value=_Calendar("2026-12-01", "2027-02-28")
+        ),
+        patch.object(runner, "refresh_data_bridge") as refresh,
+        patch.object(
+            runner, "_runner_for_control_plane", return_value=run_prediction
+        ),
+    ):
+        result = runner.run_close_job(
+            control_plane="launchd",
+            predict_date="2027-01-15",
+            algo_env="forecast_env",
+        )
+
+    assert result.outcome == "not_applicable"
+    refresh.assert_not_called()
+    run_prediction.assert_not_called()

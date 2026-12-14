@@ -34,7 +34,10 @@ from shared.one_shot_control_plane import (
     LAUNCHD_ONE_SHOT_CONTROL_PLANE,
     SYSTEMD_ONE_SHOT_CONTROL_PLANE,
 )
-from shared.prediction_context import build_monthly_live_context
+from shared.prediction_context import (
+    build_monthly_live_context,
+    is_production_aligned_monthly,
+)
 from scripts.refresh_data_bridge_current import run_command as refresh_data_bridge
 
 
@@ -168,8 +171,11 @@ def run_close_job(
             if cfg.status == "active"
             and candidate_matches_cadence(cfg, "period_average")
         ]
-        monthly_due = date.fromisoformat(normalized_date).day == 15 and bool(
-            monthly_candidates
+        # 对齐生产后的月中收改由 run_aligned_period_predictions 在 16 日 23:15 运行。
+        monthly_due = (
+            date.fromisoformat(normalized_date).day == 15
+            and not is_production_aligned_monthly(normalized_date)
+            and bool(monthly_candidates)
         )
         calendar = get_calendar(engine)
         if not calendar.covers(normalized_date):

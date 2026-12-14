@@ -159,7 +159,7 @@ live/补缺事实引用 `run_id`，首次回测发布事实引用 `backtest_run_
 
 源周历可能在调度日附近提前切到新 `week_id`，而 `previous_trading_day(predict_date)` 所在周在 DB 周历中暂时找不到下一实际周。平台允许 `shared.prediction_context.build_weekly_live_context()` 做受限日历 fallback：只有当触发日所在源周已经拥有完整的上一交易日、且可由 DB 周历推导出目标周时，才用触发日源周确定完整输入周。该 fallback 只解决周历上下文，不得把旧 `feature_week_id` 的算法信号复用到新周。当前 key 缺信号与日历失败不同；正常完成后的补平前提与当前实现边界见[源算法保真 §2.2](SOURCE_ALGORITHM_FIDELITY.md#22-正常完成后的无信号补平)，不得以平信号掩盖日历或执行异常。
 
-源周历还可能出现孤立 forward jump，例如某个交易日提前标为下一周，但随后的非交易日又回到上一周。平台不得手工改源表；`shared.calendar_service` 与 `scheduler.weekly_actuals_updater` 只允许通过 `shared.week_calendar_normalizer` 对这类“单个交易日跳周、随后非交易日回落”的明显不连续周历行做只读归一化，保证预测侧 `target_date` 与 actuals updater 使用同一周历事实。该归一化不能推广为任意重算周编号，也不能用于绕过 source core 的信号水位检查。周度 actual 的事实匹配键是 `target_tenor + target_date + target_rule`；actual 表中的 `predict_date` 是审计字段，不能要求它与周六调度预测的 `predict_date` 完全相同。
+源周历还可能出现孤立 forward jump，例如某个交易日提前标为下一周，但随后的非交易日又回到上一周。平台不得手工改源表；`shared.calendar_service` 与 `scheduler.weekly_actuals_updater` 只允许通过 `shared.week_calendar_normalizer` 对这类“单个交易日跳周、随后非交易日回落”的明显不连续周历行做只读归一化，保证预测侧 `target_date` 与 actuals updater 使用同一周历事实。该归一化不能推广为任意重算周编号，也不能用于绕过 source core 的信号水位检查。周度 actual 的事实匹配键是 `target_tenor + target_date + target_rule`；actual 表中的 `predict_date` 是审计字段，不能要求它与调度预测的 `predict_date` 完全相同。
 
 `monthly` 月中收任务使用自然月触发语义：每个自然月 **15 号预测一次，无论 15 号是否交易日**。平台不得把 `predict_date` 顺延到 15 号之后的首个交易日；非交易日 15 号时，`predict_date`、`trigger_date`、`scheduled_trigger_date` 和 `db_rdate` 仍为自然 15 号，`feature_date` 取当前月 15 号及以前最近交易日，`target_date` 取下一个自然月 15 号及以前最近交易日。例如 `predict_date=2025-02-15` 时，如果 2025-02-15 与 2025-03-15 都不是交易日，则平台记录应为：
 
@@ -170,6 +170,17 @@ target_date  = 2025-03-14
 ```
 
 月度 actual join 仍以 `target_date + target_rule + target_tenor` 为事实键，展示月份按 §7 的特征基准日归属；不得依赖 actual 表中历史遗留的顺延 `predict_date` 来判断是否有真实方向。
+
+**周收、月中收与生产对齐的截止时刻。** 灰度与生产（Mac mini）对同一格的同一期必须在同一时刻读取数据、发出同样的三个日期：
+
+| 任务 | 适用期 | 数据截止时刻（上海） | predict_date | DataBridge refresh_date |
+|---|---|---|---|---|
+| 周收（`weekly_point`、`weekly_average`） | 特征周起点不早于 2026-12-14 | 该周周日 23:15 | 该周周日 | 同 predict_date |
+| 月中收（`monthly`） | 2026-12 起 | 次日（16 日）23:15 | 当月 15 日 | 16 日 |
+
+切换按特征期生效：此前已发布的周收仍以周六为信号日、月中收仍在 15 日运行，历史记录与 exact 不改写；切换周的周六不再是信号日。
+`feature_date`、`target_date` 的规则不变。实现见 `shared.prediction_context`（`weekly_signal_date_for_feature`、
+`data_refresh_date_for`、`production_aligned_cutoff_at`），调度入口见[调度治理](PRODUCTION_SCHEDULING_GOVERNANCE.md)。
 
 ### 4.1 周期均值的桶与日期
 

@@ -1,11 +1,22 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
+import re
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from shared.period_average_buckets import bucket_for_anchor, target_pointer
+from shared.task_specs import WEEKLY_TASK_TYPES
 
+
+# 周收、月中收与生产（Mac mini）对齐的时点：周收周日 23:15、月中收 16 日 23:15（predict_date 记 15 日）。
+# 按特征期生效：特征周起点不早于下列日期的周、不早于下列月份的月中收按新时点运行，此前已发布的历史保持原口径。
+PRODUCTION_ALIGNED_WEEKLY_FROM_FEATURE_DATE = "2026-12-14"
+PRODUCTION_ALIGNED_MONTHLY_FROM_MONTH = "2026-12"
+PRODUCTION_DATA_CUTOFF_CLOCK = time(23, 15)
+SHANGHAI = ZoneInfo("Asia/Shanghai")
+_GENERATION_ID_PATTERN = re.compile(r"full-(\d{8}-\d{6})-[0-9a-f]+")
 
 WEEKLY_TARGET_RULE = "next_week_last_trading_day_vs_current_week_last_trading_day"
 WEEKLY_AVERAGE_TARGET_RULE = "next_week_average_yield_vs_current_week_average_yield"
@@ -55,25 +66,90 @@ def build_daily_live_context(calendar: Any, predict_date: str, *, horizon: int) 
     return DailyLiveContext(feature_date=str(feature_date), target_date=str(target_date))
 
 
+def weekly_signal_date_for_feature(feature_date: str) -> str:
+    """特征周的信号日：对齐生产前为该周周六，对齐生产后为该周周日。
+
+    按特征周切换而不是按触发日切换，切换周不会同时出现周六、周日两个信号日，
+    已发布历史的 predict_date 也保持原口径。
+    """
+    feature = date.fromisoformat(str(feature_date)[:10])
+    weekday = 6 if feature.isoformat() >= PRODUCTION_ALIGNED_WEEKLY_FROM_FEATURE_DATE else 5
+    return (feature + timedelta(days=weekday - feature.weekday())).isoformat()
+
+
 def is_weekly_signal_date(calendar: Any, predict_date: str) -> bool:
-    """周六触发日是否真的关闭了一个新的 feature 周。
+    """触发日是否真的关闭了一个新的 feature 周。
 
-    周频由自然周六触发，但整周无交易日时（春节、国庆长假），相邻两个周六的
-    ``previous_trading_day`` 相同，会推导出同一 ``feature_date`` /
-    ``target_date``——也就是同一业务键。``t_scheme_predictions`` 的唯一键正是
-    该业务键，因此只有第一个周六是真实信号日；把后一个也算成到期会产生永远
-    补不上的缺口。
+    周频由特征周的信号日触发（见 ``weekly_signal_date_for_feature``）。整周无交易日时
+    （春节、国庆长假），相邻两个信号日的 ``previous_trading_day`` 相同，会推导出同一
+    ``feature_date`` / ``target_date``——也就是同一业务键。``t_scheme_predictions``
+    的唯一键正是该业务键，因此只有第一个信号日是真实信号日；把后一个也算成到期会
+    产生永远补不上的缺口。
 
-    判据：该周六之前最近的交易日必须落在刚结束的这一周内。
+    判据：触发日之前最近的交易日必须落在刚结束的这一周内，且触发日正是该特征周的信号日。
     """
     day = date.fromisoformat(str(predict_date)[:10])
-    if day.weekday() != 5:
+    if day.weekday() not in (5, 6):
         return False
     try:
         feature_date = str(calendar.previous_trading_day(day.isoformat()))[:10]
     except ValueError:
         return False
-    return date.fromisoformat(feature_date) > day - timedelta(days=7)
+    return (
+        date.fromisoformat(feature_date) > day - timedelta(days=7)
+        and weekly_signal_date_for_feature(feature_date) == day.isoformat()
+    )
+
+
+def is_production_aligned_monthly(predict_date: str) -> bool:
+    """月中收该期是否按生产时点（16 日 23:15 截止、predict_date 记 15 日）运行。"""
+    return str(predict_date)[:7] >= PRODUCTION_ALIGNED_MONTHLY_FROM_MONTH
+
+
+def data_refresh_date_for(task_type: str, predict_date: str) -> str:
+    """该期实盘读取的 DataBridge refresh_date（数据截止时刻所在的宿主日）。
+
+    对齐生产后的月中收在次日（16 日）23:15 截止，其余任务都在 predict_date 当天。
+    """
+    normalized = str(predict_date)[:10]
+    if task_type == "monthly" and is_production_aligned_monthly(normalized):
+        return (date.fromisoformat(normalized) + timedelta(days=1)).isoformat()
+    return normalized
+
+
+def production_aligned_cutoff_at(task_type: str, predict_date: str) -> datetime | None:
+    """对齐生产的周收、月中收该期最早可读数据的时刻；其他任务或切换前的期返回 None。"""
+    normalized = str(predict_date)[:10]
+    if task_type in WEEKLY_TASK_TYPES:
+        day = date.fromisoformat(normalized)
+        if day.weekday() != 6:
+            return None
+    elif task_type == "monthly":
+        if not is_production_aligned_monthly(normalized):
+            return None
+    else:
+        return None
+    return datetime.combine(
+        date.fromisoformat(data_refresh_date_for(task_type, normalized)),
+        PRODUCTION_DATA_CUTOFF_CLOCK,
+        tzinfo=SHANGHAI,
+    )
+
+
+def generation_published_at(generation_id: str | None) -> datetime | None:
+    """从 DataBridge generation_id（``full-YYYYMMDD-HHMMSS-<digest>``）解析发布时刻；无法解析返回 None。"""
+    match = _GENERATION_ID_PATTERN.fullmatch(str(generation_id or ""))
+    if match is None:
+        return None
+    return datetime.strptime(match.group(1), "%Y%m%d-%H%M%S").replace(tzinfo=SHANGHAI)
+
+
+def generation_satisfies_cutoff(generation_id: str | None, cutoff_at: datetime | None) -> bool:
+    """generation 是否在该期数据截止时刻之后发布；无截止要求时恒为真，无法解析时 fail-closed。"""
+    if cutoff_at is None:
+        return True
+    published = generation_published_at(generation_id)
+    return published is not None and published >= cutoff_at
 
 
 def build_weekly_live_context(calendar: Any, predict_date: str) -> WeeklyLiveContext:

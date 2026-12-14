@@ -60,7 +60,14 @@ from shared.input_artifacts import (
     get_ready_blackbox_snapshot,
     resolve_blackbox_input_cutoffs_bulk,
 )
-from shared.prediction_context import _weekly_live_context_from_feature_week, is_weekly_signal_date
+from shared.prediction_context import (
+    _weekly_live_context_from_feature_week,
+    generation_satisfies_cutoff,
+    is_production_aligned_monthly,
+    is_weekly_signal_date,
+    production_aligned_cutoff_at,
+    weekly_signal_date_for_feature,
+)
 
 logger = logging.getLogger("super_factor_runner")
 
@@ -347,13 +354,16 @@ def sf_target_date(calendar: Any, task_type: str, feature_date: str) -> str:
 
 
 def sf_predict_date(task_type: str, feature_date: str) -> str:
-    """沿用超级因子交付历史口径：T+5/月频 = feature_date，周频 = 特征周的周六。
+    """超级因子 predict_date：T+5 = feature_date；周频 = 特征周的信号日；月频对齐生产后 = 当月 15 日。
 
-    节假日短周的特征日不是周五，交付历史仍记为该周周六，因此不能用"特征日次日"。
+    周频信号日在对齐生产前是该周周六、之后是周日（见 ``weekly_signal_date_for_feature``）；
+    节假日短周的特征日不是周五，仍记为该周信号日，因此不能用"特征日次日"。
+    对齐生产前的月频沿用交付历史口径 predict_date = feature_date，已发布历史不改写。
     """
     if task_type == "weekly_point":
-        feature = date.fromisoformat(feature_date)
-        return (feature + timedelta(days=5 - feature.weekday())).isoformat()
+        return weekly_signal_date_for_feature(feature_date)
+    if task_type == "monthly" and is_production_aligned_monthly(feature_date):
+        return f"{feature_date[:7]}-15"
     return feature_date
 
 
@@ -401,7 +411,7 @@ COHORT_BUILDERS = {FROZEN_RUNTIME: (build_sf_outputs, sf_prediction_rows)}
 
 
 def is_trigger_day(metadata: Any, calendar: Any, day: str) -> bool:
-    """与平台调度一致：日频=交易日，周频=周六信号日，月频=自然月 15 日。"""
+    """与平台调度一致：日频=交易日，周频=特征周信号日，月频=自然月 15 日。"""
     if metadata.frequency == "daily":
         return bool(calendar.is_trading_day(day))
     if metadata.frequency == "weekly":
@@ -433,8 +443,12 @@ def plan_trigger_days(
     end: str,
     last_data_day: str,
     calendar: Any,
+    generation_id: str | None = None,
 ) -> list[tuple[Mapping[str, Any], Any, list[tuple[str, str]]]]:
-    """每个方案从 starts[scheme_id] 到 end 的触发日及其 feature_date；特征日尚未进快照的不排。"""
+    """每个方案从 starts[scheme_id] 到 end 的触发日及其 feature_date。
+
+    特征日尚未进快照的不排；对齐生产的周收、月中收在快照 generation 晚于该期截止时刻前也不排。
+    """
     plans = []
     for scheme in schemes:
         metadata = scheme_metadata(cohort, scheme)
@@ -446,7 +460,8 @@ def plan_trigger_days(
             if not is_trigger_day(metadata, calendar, current):
                 continue
             feature_date = resolve_live_context(metadata, predict_date=current, calendar=calendar).feature_date
-            if feature_date <= last_data_day:
+            cutoff_at = production_aligned_cutoff_at(metadata.task_type, current)
+            if feature_date <= last_data_day and generation_satisfies_cutoff(generation_id, cutoff_at):
                 items.append((current, feature_date))
         plans.append((scheme, metadata, items))
     return plans
@@ -457,7 +472,8 @@ def c23_nominal_request(metadata: Any, request: Any, day: str, bridge_days: Sequ
     C23 DataBridge 中不晚于名义日的最后一个收盘日；目标日仍用平台语义（与 Actuals 对齐）。"""
     if metadata.frequency not in ("weekly", "monthly"):
         return request
-    nominal = day if metadata.frequency == "monthly" else (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+    signal = date.fromisoformat(day)
+    nominal = day if metadata.frequency == "monthly" else (signal - timedelta(days=signal.weekday() - 4)).isoformat()
     if request.feature_date == nominal:
         return request
     cutoff = bridge_days[bisect_right(bridge_days, nominal) - 1]
@@ -551,7 +567,8 @@ def request_cohort_rows(
     data_dir = Path(snapshot.data_dir)
     last_data_day = snapshot_last_day(data_dir)
     plans = [plan for plan in plan_trigger_days(cohort, schemes, starts=starts, end=end,
-                                                 last_data_day=last_data_day, calendar=calendar) if plan[2]]
+                                                 last_data_day=last_data_day, calendar=calendar,
+                                                 generation_id=snapshot.generation_id) if plan[2]]
     if not plans:
         return CohortResult([], 0, "", {}, 0)
     home = work / "home"
@@ -801,7 +818,19 @@ def command_run(args: argparse.Namespace) -> int:
                         cohort, schemes, engine=engine, snapshot=snapshot,
                         calendar=calendar, work=work, python=python,
                     )
-                    pending = _frozen_pending(result.rows, latest_feature)
+                    pending, held_back = _frozen_pending(
+                        result.rows,
+                        latest_feature,
+                        task_types={
+                            (scheme["base_scheme_id"], scheme["target_tenor"], int(scheme["horizon"])):
+                                str(scheme["task_type"])
+                            for scheme in schemes
+                        },
+                        generation_id=snapshot.generation_id,
+                    )
+                    if held_back:
+                        # 有暂缓到截止时刻之后的行时不记构建键，截止后的同日快照仍会重建并发布。
+                        build_key = None
             finally:
                 shutil.rmtree(work, ignore_errors=True)
             for row in pending:
@@ -856,20 +885,39 @@ def _request_starts(
 
 
 def _frozen_pending(
-    rows: Sequence[Mapping[str, Any]], latest_feature: Mapping[tuple[str, str, int], str]
-) -> list[dict[str, Any]]:
-    """冻结方案输出全历史：只取每个方案已发布最新 feature_date 之后的行。"""
+    rows: Sequence[Mapping[str, Any]],
+    latest_feature: Mapping[tuple[str, str, int], str],
+    *,
+    task_types: Mapping[tuple[str, str, int], str] | None = None,
+    generation_id: str | None = None,
+) -> tuple[list[dict[str, Any]], int]:
+    """冻结方案输出全历史：只取每个方案已发布最新 feature_date 之后的行。
+
+    对齐生产的周收、月中收行在快照 generation 晚于该期截止时刻之前暂缓发布（返回暂缓行数），
+    同一目标日只发布 feature_date 最新的一行。
+    """
+    task_types = task_types or {}
     newest: dict[tuple[str, str, int], str] = {}
+    latest_by_target: dict[tuple[str, str, int, str], str] = {}
     for row in rows:
         scope = (row["scheme_id"], row["target_tenor"], row["horizon"])
         newest[scope] = max(newest.get(scope, ""), row["feature_date"])
+        target_key = (*scope, row["target_date"])
+        latest_by_target[target_key] = max(latest_by_target.get(target_key, ""), row["feature_date"])
     pending = []
+    held_back = 0
     for row in rows:
         scope = (row["scheme_id"], row["target_tenor"], row["horizon"])
         if row["feature_date"] <= latest_feature.get(scope, ""):
             continue
+        cutoff_at = production_aligned_cutoff_at(task_types.get(scope, ""), row["predict_date"])
+        if not generation_satisfies_cutoff(generation_id, cutoff_at):
+            held_back += 1
+            continue
+        if row["feature_date"] != latest_by_target[(*scope, row["target_date"])]:
+            continue
         pending.append({**row, "extra": {"source": "live" if row["feature_date"] == newest[scope] else "catchup"}})
-    return pending
+    return pending, held_back
 
 
 def main(argv: Sequence[str] | None = None) -> int:

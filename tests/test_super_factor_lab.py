@@ -140,6 +140,10 @@ def test_manifest_rejects_modified_delivery(tmp_path: Path, monkeypatch: pytest.
         ("monthly", "2026-11-13", "2026-11-13"),
         ("weekly_point", "2026-12-04", "2026-12-05"),  # 周五 → 周六
         ("weekly_point", "2025-09-30", "2025-10-04"),  # 节前短周周二 → 该周周六
+        ("weekly_point", "2026-12-18", "2026-12-20"),  # 对齐生产后：周五 → 该周周日
+        ("weekly_point", "2026-12-16", "2026-12-20"),  # 对齐生产后的短周 → 该周周日
+        ("monthly", "2026-12-15", "2026-12-15"),
+        ("monthly", "2027-05-14", "2027-05-15"),  # 对齐生产后：15 日逢周六 → 记 15 日
     ],
 )
 def test_sf_predict_date_follows_delivered_history(task_type, feature_date, predict_date) -> None:
@@ -289,3 +293,41 @@ def test_two_end_comparison_reports_row_and_digest_differences() -> None:
     result = compare_module.compare(mac, ecs)
     assert result["differ_count"] == 1 and result["only_mac3_count"] == 1
     assert result["digest_mismatch_cohorts"] == ["c23"]
+
+
+def _sf_row(feature_date: str, predict_date: str, target_date: str, scheme: str = "sf_w") -> dict:
+    return {
+        "scheme_id": scheme, "target_tenor": "3Y", "horizon": 1, "predict_date": predict_date,
+        "feature_date": feature_date, "target_date": target_date, "predicted_direction": 1, "model_version": scheme,
+    }
+
+
+def test_frozen_pending_holds_aligned_periods_until_cutoff_and_keeps_latest_feature() -> None:
+    rows = [
+        _sf_row("2026-12-11", "2026-12-12", "2026-12-18"),  # 切换前，周六信号，不受截止时刻约束
+        _sf_row("2026-12-17", "2026-12-20", "2026-12-25"),  # 同一目标日的较早特征行
+        _sf_row("2026-12-18", "2026-12-20", "2026-12-25"),
+    ]
+    scope = {("sf_w", "3Y", 1): "weekly_point"}
+    latest = {("sf_w", "3Y", 1): "2026-12-04"}
+
+    early, held = runner._frozen_pending(rows, latest, task_types=scope, generation_id="full-20261220-063100-ab12")
+    assert [row["feature_date"] for row in early] == ["2026-12-11"]
+    assert held == 2
+
+    late, held = runner._frozen_pending(rows, latest, task_types=scope, generation_id="full-20261220-231610-ab12")
+    assert [row["feature_date"] for row in late] == ["2026-12-11", "2026-12-18"]
+    assert held == 0
+
+    unparseable, held = runner._frozen_pending(rows[1:], latest, task_types=scope, generation_id=None)
+    assert unparseable == [] and held == 2
+
+
+def test_c23_weekly_nominal_friday_for_sunday_signal() -> None:
+    weekly = SimpleNamespace(frequency="weekly", scheme_id="c23_w")
+    short_week = _Request("x", predict_date="2026-12-20", feature_date="2026-12-16", target_date="2026-12-25",
+                          daily_cutoff_key="2026-12-16")
+    adjusted = runner.c23_nominal_request(weekly, short_week, "2026-12-20", ["2026-12-15", "2026-12-16"])
+    assert (adjusted.feature_date, adjusted.daily_cutoff_key) == ("2026-12-18", "2026-12-16")
+    normal = _Request("y", predict_date="2026-12-20", feature_date="2026-12-18", target_date="2026-12-25")
+    assert runner.c23_nominal_request(weekly, normal, "2026-12-20", ["2026-12-18"]) is normal

@@ -28,8 +28,12 @@ DataBridge 的 `BFL_DATABRIDGE_PRODUCER` 在 Mac3 为 `launchd-one-shot`、ECS �
 
 canonical、数据库生命周期与部署的状态区分见[共享生命周期契约](SCHEME_CONTRACT.md#7-生命周期与分派)。自然候选先按部署矩阵与 cadence 过滤，再解析本机生效生命周期。Blackbox 以本机 exact version 与 composite Registry 为准，canonical 的初始 paused/draft 不能提前排除已激活方案；W4 Native 仍使用固定配置状态。收盘预规划与 one-shot 执行复用同一解析规则，执行前与事务内分别复核；数据库不可读或身份不一致时停止，不回退文件状态。不维护第二份 Admission、release queue、mode 或 capability 权限矩阵。
 
-close-period 复用原 monthly 控制面，按[预测语义](PREDICTION_SEMANTICS.md)选择到期月中收或周期均值任务，
+close-period 复用原 monthly 控制面，按[预测语义](PREDICTION_SEMANTICS.md)选择到期周期均值任务（以及 2026-12 之前的月中收），
 普通日期 no-op；期望时钟见部署手册，不能因存在 active 方案推断当天必须执行。
+
+周收与月中收（2026-12 起）由 `scripts/run_aligned_period_predictions.py` 在与生产相同的截止时刻触发：周收周日 23:15、
+月中收 16 日 23:15（predict_date 记 15 日）。入口在截止时刻之前拒绝运行；之后强制以宿主当天为 refresh_date 重新发布一次
+DataBridge，generation 发布时刻早于截止时刻则不预测。漏触发不自动补；刷新或预测失败时按下文手工恢复，恢复读到的数据晚于截止时刻，属于已知差异。
 
 ## 自然信号与手工恢复
 

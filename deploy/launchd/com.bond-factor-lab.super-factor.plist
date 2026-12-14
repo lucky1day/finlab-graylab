@@ -32,6 +32,8 @@
   <array>
     <dict><key>Hour</key><integer>9</integer><key>Minute</key><integer>10</integer></dict>
     <dict><key>Hour</key><integer>18</integer><key>Minute</key><integer>40</integer></dict>
+    <dict><key>Weekday</key><integer>0</integer><key>Hour</key><integer>23</integer><key>Minute</key><integer>40</integer></dict>
+    <dict><key>Day</key><integer>16</integer><key>Hour</key><integer>23</integer><key>Minute</key><integer>40</integer></dict>
   </array>
   <key>RunAtLoad</key><false/>
   <key>StandardOutPath</key>

@@ -64,8 +64,9 @@ Blackbox V2 的假设是"一个方案一次独立执行、私有状态不跨方�
 - 交付：`super_factor/deliveries/sf_20261115/`。来自超级因子研究交付 `super_factor_20261115` 与 15 个冻结方案，只保留运行时实际打开的文件
   （由运行期文件追踪确定），字节未改；原包中的安装包、样例数据和研究脚本不进入仓库。
 - 构建：`prepare_inputs.py`（snapshot 四文件 + 指标字典）→ `compute_factors.py`（265 因子）→ 各 `frozen/<id>/run_frozen.py`。
-- 日期：target_date 取方案输出，并与平台同任务日历推导比对（不一致只计数）；predict_date 沿用交付历史口径——T+5/月中收为 feature_date，
-  周收为特征周的周六（节假日短周同样记周六）。
+- 日期：target_date 取方案输出，并与平台同任务日历推导比对（不一致只计数）；predict_date：T+5 为 feature_date；周收为特征周的信号日
+  （特征周起点早于 2026-12-14 为周六，此后为周日，节假日短周同样记该周信号日）；月中收 2026-11 及以前沿用交付历史口径 feature_date，
+  2026-12 起为当月 15 日。周收、月中收与生产对齐的截止时刻见第 6 节。
 
 ### 3.2 c23 批次（`super_factor_c23`）
 
@@ -128,7 +129,8 @@ Blackbox V2 的假设是"一个方案一次独立执行、私有状态不跨方�
 
 | 项 | 规则 |
 |---|---|
-| 触发 | Mac3 `com.bond-factor-lab.super-factor`、ECS `bond-factor-lab-super-factor.timer`，每日 09:10、18:40 Asia/Shanghai |
+| 触发 | Mac3 `com.bond-factor-lab.super-factor`、ECS `bond-factor-lab-super-factor.timer`，每日 09:10、18:40 Asia/Shanghai；周日与每月 16 日另加 23:40 |
+| 周收、月中收截止时刻 | 与生产对齐：周收该周周日 23:15、月中收 16 日 23:15（见[预测语义](PREDICTION_SEMANTICS.md)）。sf 行与 c23/curated 触发日只在快照 generation 发布于截止时刻之后才写入，此前的运行暂缓这些行且不记 sf 构建键；正常由 23:40 那次在 23:15 刷新后的快照上发布 |
 | 时区 | 宿主时钟按 Asia/Shanghai；`run` 默认快照日期为上海时区当天 |
 | 输入门禁 | 当天 ready snapshot 未发布即退出 75，不写库、不代建快照 |
 | 漏触发 | `Persistent=false` / launchd 不补触发；下一次触发按"已发布最新 feature_date 之后"自动补齐，18:40 兼作当日补跑 |
